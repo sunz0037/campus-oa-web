@@ -69,41 +69,41 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 .tt-head.today { color: var(--accent); }
 .tt-period { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 4px; }
 .tt-period.now { color: var(--accent); }
-.tt-card { min-height: 78px; border-radius: 14px; padding: 7px 8px 7px 10px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: var(--glass-solid); border: 1px solid var(--divider); border-left: 4px solid var(--accent); box-shadow: var(--shadow); }
-.tt-card.empty { background: var(--subtle); box-shadow: none; border-left-color: transparent; align-items: center; justify-content: center; }
+.tt-card { min-height: 78px; border-radius: 14px; padding: 7px 8px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: var(--glass-solid); border: 1px solid var(--divider); box-shadow: none; }
+.tt-card.empty { background: var(--subtle); box-shadow: none; align-items: center; justify-content: center; }
 .tt-card.today { background: color-mix(in srgb, var(--accent-soft) 70%, var(--glass-solid)); }
-.tt-card.now { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.tt-card.now { outline: 2px solid var(--accent); outline-offset: 0; }
 .tt-card.swapped { border-color: color-mix(in srgb, var(--warm) 45%, var(--divider)); }
 .tt-swap-hint { color: var(--warm); line-height: 1.3; max-width: 100%; }
 .tt-card-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; }
 
-.sub-yuwen { border-left-color: #2C4A6E; background: color-mix(in srgb, #2C4A6E 10%, var(--glass-solid)); }
-.sub-shuxue { border-left-color: #1F5E46; background: color-mix(in srgb, #1F5E46 10%, var(--glass-solid)); }
-.sub-yingyu { border-left-color: #3D6F99; background: color-mix(in srgb, #3D6F99 10%, var(--glass-solid)); }
-.sub-wuli { border-left-color: #6B5B95; background: color-mix(in srgb, #6B5B95 10%, var(--glass-solid)); }
-.sub-huaxue { border-left-color: #C85A32; background: color-mix(in srgb, #C85A32 10%, var(--glass-solid)); }
-.sub-shengwu { border-left-color: #3F7D4E; background: color-mix(in srgb, #3F7D4E 10%, var(--glass-solid)); }
-.sub-zhengzhi { border-left-color: #8A5A2B; background: color-mix(in srgb, #8A5A2B 10%, var(--glass-solid)); }
-.sub-lishi { border-left-color: #7A4E6D; background: color-mix(in srgb, #7A4E6D 10%, var(--glass-solid)); }
-.sub-tiyu { border-left-color: #2F6F8F; background: color-mix(in srgb, #2F6F8F 10%, var(--glass-solid)); }
-.sub-banhui { border-left-color: #B45309; background: color-mix(in srgb, #B45309 10%, var(--glass-solid)); }
-.sub-dayi { border-left-color: #0F766E; background: color-mix(in srgb, #0F766E 10%, var(--glass-solid)); }
-.sub-zixi { border-left-color: #475569; background: color-mix(in srgb, #475569 10%, var(--glass-solid)); }
-[data-theme="afternoon"] .sub-yuwen { border-left-color: #1F5E46; background: color-mix(in srgb, #1F5E46 12%, var(--glass-solid)); }
-[data-theme="afternoon"] .sub-shuxue { border-left-color: #8A5A2B; background: color-mix(in srgb, #8A5A2B 12%, var(--glass-solid)); }
+.sub-yuwen { background: color-mix(in srgb, #2C4A6E 10%, var(--glass-solid)); }
+.sub-shuxue { background: color-mix(in srgb, #1F5E46 10%, var(--glass-solid)); }
+.sub-yingyu { background: color-mix(in srgb, #3D6F99 10%, var(--glass-solid)); }
+.sub-wuli { background: color-mix(in srgb, #6B5B95 10%, var(--glass-solid)); }
+.sub-huaxue { background: color-mix(in srgb, #C85A32 10%, var(--glass-solid)); }
+.sub-shengwu { background: color-mix(in srgb, #3F7D4E 10%, var(--glass-solid)); }
+.sub-zhengzhi { background: color-mix(in srgb, #8A5A2B 10%, var(--glass-solid)); }
+.sub-lishi { background: color-mix(in srgb, #7A4E6D 10%, var(--glass-solid)); }
+.sub-tiyu { background: color-mix(in srgb, #2F6F8F 10%, var(--glass-solid)); }
+.sub-banhui { background: color-mix(in srgb, #B45309 10%, var(--glass-solid)); }
+.sub-dayi { background: color-mix(in srgb, #0F766E 10%, var(--glass-solid)); }
+.sub-zixi { background: color-mix(in srgb, #475569 10%, var(--glass-solid)); }
+[data-theme="afternoon"] .sub-yuwen { background: color-mix(in srgb, #1F5E46 12%, var(--glass-solid)); }
+[data-theme="afternoon"] .sub-shuxue { background: color-mix(in srgb, #8A5A2B 12%, var(--glass-solid)); }
 [data-theme="night"] .tt-card { background: color-mix(in srgb, var(--glass-solid) 88%, #0B1020); }
-[data-theme="night"] .sub-yuwen { border-left-color: #67D4E8; background: color-mix(in srgb, #67D4E8 14%, var(--glass-solid)); }
-[data-theme="night"] .sub-shuxue { border-left-color: #86EFAC; background: color-mix(in srgb, #86EFAC 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-yingyu { border-left-color: #93C5FD; background: color-mix(in srgb, #93C5FD 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-wuli { border-left-color: #C4B5FD; background: color-mix(in srgb, #C4B5FD 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-huaxue { border-left-color: #FB923C; background: color-mix(in srgb, #FB923C 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-shengwu { border-left-color: #6EE7B7; background: color-mix(in srgb, #6EE7B7 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-zhengzhi { border-left-color: #FCD34D; background: color-mix(in srgb, #FCD34D 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-lishi { border-left-color: #F9A8D4; background: color-mix(in srgb, #F9A8D4 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-tiyu { border-left-color: #7DD3FC; background: color-mix(in srgb, #7DD3FC 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-banhui { border-left-color: #FDBA74; background: color-mix(in srgb, #FDBA74 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-dayi { border-left-color: #5EEAD4; background: color-mix(in srgb, #5EEAD4 12%, var(--glass-solid)); }
-[data-theme="night"] .sub-zixi { border-left-color: #A3ADC8; background: color-mix(in srgb, #A3ADC8 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-yuwen { background: color-mix(in srgb, #67D4E8 14%, var(--glass-solid)); }
+[data-theme="night"] .sub-shuxue { background: color-mix(in srgb, #86EFAC 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-yingyu { background: color-mix(in srgb, #93C5FD 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-wuli { background: color-mix(in srgb, #C4B5FD 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-huaxue { background: color-mix(in srgb, #FB923C 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-shengwu { background: color-mix(in srgb, #6EE7B7 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-zhengzhi { background: color-mix(in srgb, #FCD34D 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-lishi { background: color-mix(in srgb, #F9A8D4 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-tiyu { background: color-mix(in srgb, #7DD3FC 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-banhui { background: color-mix(in srgb, #FDBA74 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-dayi { background: color-mix(in srgb, #5EEAD4 12%, var(--glass-solid)); }
+[data-theme="night"] .sub-zixi { background: color-mix(in srgb, #A3ADC8 12%, var(--glass-solid)); }
 
 .score-cell { display: flex; align-items: center; gap: 8px; }
 .analysis-drawer { max-width: 640px; }
