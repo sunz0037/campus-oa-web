@@ -3,10 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { PageTabs, Panel } from '../components/ui/BizChrome'
 import { WEEK_GRID } from '../mocks/ops'
 import { DEMO_PERIOD, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEKDAY_NAMES, findSlot } from '../mocks/timetable'
-import { canSeeSchoolTimetable } from '../permissions/rbac'
+import { canObservePeerLessons, canSeeSchoolTimetable, peerObserverName } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
-import type { RelatedClass, SwapRecord, TimetableSlot } from '../types'
+import type { PeerLesson, RelatedClass, SwapRecord, TimetableSlot } from '../types'
 import { WEEKDAY_LABEL } from '../utils/labels'
 
 type GridMode = 'mine' | 'class'
@@ -43,7 +43,9 @@ export function TimetablePage() {
   const [params, setParams] = useSearchParams()
   const requestedTab = params.get('tab') || 'week'
   const canSeeSchool = canSeeSchoolTimetable(app.role)
-  const tab = requestedTab === 'school' && !canSeeSchool ? 'week' : requestedTab
+  const canObserve = canObservePeerLessons(app.role)
+  const observerName = peerObserverName(app.role)
+  const tab = (requestedTab === 'school' && !canSeeSchool) || (requestedTab === 'peer' && !canObserve) ? 'week' : requestedTab
   const [swaps, setSwaps] = useState<SwapRecord[]>([])
   const [mine, setMine] = useState<TimetableSlot[]>([])
   const [classes, setClasses] = useState<RelatedClass[]>([])
@@ -52,20 +54,39 @@ export function TimetablePage() {
   const [mode, setMode] = useState<GridMode>('mine')
   const [detail, setDetail] = useState<{ slot: TimetableSlot; swap?: SwapRecord } | null>(null)
   const [draft, setDraft] = useState<SwapDraft | null>(null)
+  const [peerLessons, setPeerLessons] = useState<PeerLesson[]>([])
+  const [busySlots, setBusySlots] = useState<TimetableSlot[]>([])
+  const [peerSubject, setPeerSubject] = useState('')
+  const [freeOnly, setFreeOnly] = useState(false)
 
   const reload = () => {
     void localApi.listSwaps().then(setSwaps)
     void localApi.listTeacherWeek().then(setMine)
     void localApi.listRelatedClasses().then(setClasses)
     void localApi.getClassTimetable(classId).then(setClassSlots)
+    void localApi.listPeerLessons().then(setPeerLessons)
+    if (observerName) void localApi.listObserverBusySlots(observerName).then(setBusySlots)
+    else setBusySlots([])
   }
-  useEffect(() => { reload() }, [classId])
+  useEffect(() => { reload() }, [classId, observerName])
   useEffect(() => {
-    if (requestedTab === 'school' && !canSeeSchool) setParams({ tab: 'week' }, { replace: true })
-  }, [requestedTab, canSeeSchool, setParams])
+    if ((requestedTab === 'school' && !canSeeSchool) || (requestedTab === 'peer' && !canObserve)) {
+      setParams({ tab: 'week' }, { replace: true })
+    }
+  }, [requestedTab, canSeeSchool, canObserve, setParams])
 
   const slots = mode === 'mine' ? mine : classSlots
   const selectedClass = classes.find((c) => c.id === classId)
+  const taughtSubjects = [...new Set([
+    ...busySlots.filter((s) => s.kind === 'teach' && s.swap !== '代课' && (!observerName || s.teacher === observerName)).map((s) => s.subject),
+    ...peerLessons.filter((s) => s.teacher === observerName).map((s) => s.subject),
+  ])]
+  const activeSubject = taughtSubjects.includes(peerSubject) ? peerSubject : (taughtSubjects[0] ?? '')
+  const visiblePeerLessons = peerLessons
+    .filter((item) => item.subject === activeSubject && item.teacher !== observerName)
+    .filter((item) => !freeOnly || !busySlots.some((s) => s.weekday === item.weekday && s.period === item.period))
+    .sort((a, b) => a.weekday - b.weekday || a.period - b.period || a.className.localeCompare(b.className, 'zh'))
+  const isFreeAt = (weekday: number, period: number) => !busySlots.some((s) => s.weekday === weekday && s.period === period)
 
   const openApply = (slot: TimetableSlot) => {
     setDraft({
@@ -117,6 +138,7 @@ export function TimetablePage() {
       <PageTabs
         tabs={[
           ['week', '我的课表'],
+          ...(canObserve ? [['peer', '同学科听课'] as [string, string]] : []),
           ['swap', '调代课申请记录'],
           ...(canSeeSchool ? [['school', '全校课表'] as [string, string]] : []),
           ['hours', '课时统计'],
@@ -189,6 +211,49 @@ export function TimetablePage() {
             </div>
           </Panel>
         </>
+      )}
+      {tab === 'peer' && canObserve && (
+        <Panel
+          fill={false}
+          title={`同学科授课查阅 · ${observerName ?? ''}`}
+          extra={<span className="xs muted">仅展示所教学科中其他教师的正课，便于空闲时段现场听课</span>}
+        >
+          <div className="between wrap-gap">
+            <div className="row wrap-gap">
+              {taughtSubjects.map((subject) => (
+                <button key={subject} className={`chip-btn ${activeSubject === subject ? 'active' : ''}`} onClick={() => setPeerSubject(subject)}>{subject}</button>
+              ))}
+            </div>
+            <button className={`chip-btn ${freeOnly ? 'active' : ''}`} onClick={() => setFreeOnly((v) => !v)}>仅看本人空闲可听课</button>
+          </div>
+          <div className="xs muted">本人该时段没有授课、班会、答疑或晚自习时，标记为「空闲可听课」。本列表不含其他学科，也不开放全校课表。</div>
+          <div className="biz-scroll">
+            <table className="biz-table">
+              <thead>
+                <tr>
+                  <th>班级</th><th>星期</th><th>节次</th><th>起止时间</th><th>上课地点</th><th>授课教师</th><th>本人状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiblePeerLessons.map((item) => {
+                  const free = isFreeAt(item.weekday, item.period)
+                  return (
+                    <tr key={item.id}>
+                      <td className="b">{item.className}</td>
+                      <td>{WEEKDAY_LABEL[item.weekday]}</td>
+                      <td>第 {item.period} 节</td>
+                      <td className="mono">{item.time}–{item.endTime}</td>
+                      <td>{item.room}</td>
+                      <td>{item.teacher}</td>
+                      <td><span className={`badge ${free ? 'badge-accent' : 'badge-muted'}`}>{free ? '空闲可听课' : '本人有课'}</span></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="page-foot"><span>共 {visiblePeerLessons.length} 节可查阅</span><span>当前学科：{activeSubject || '—'}</span></div>
+        </Panel>
       )}
       {tab === 'school' && (
         <Panel title="全校课表总览" extra={<span className="xs muted">已叠加调代课与调休</span>}>
