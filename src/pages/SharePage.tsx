@@ -3,6 +3,7 @@ import { PageTabs, Panel } from '../components/ui/BizChrome'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { ShareCard } from '../types'
+import { SHARE_CARD_TYPE_LABEL, SHARE_STATUS_LABEL, SHARE_VISIBILITY_LABEL } from '../utils/labels'
 
 export function SharePage() {
   const app = useApp()
@@ -20,16 +21,18 @@ export function SharePage() {
       <PageTabs tabs={[['list', '分享记录'], ['create', '新建卡片'], ['verify', '私密卡核验演示']]} value={tab} onChange={setTab} />
       {tab === 'list' && (
         <Panel title="公开群发卡与私密个人卡">
+          <div className="zebra-list">
           {cards.map((c) => (
             <div key={c.id} className="occ-card">
               <div style={{ flex: 1 }}>
                 <div className="b">{c.title}</div>
-                <div className="xs muted">{c.visibility === 'PUBLIC' ? '公开群发' : '个人私密'} · {c.cardType} · 签收 {c.ackCount}/{c.totalTargets} · 到期 {c.expiresAt}</div>
+                <div className="xs muted">{SHARE_VISIBILITY_LABEL[c.visibility]} · {SHARE_CARD_TYPE_LABEL[c.cardType] ?? c.cardType} · 签收 {c.ackCount}/{c.totalTargets} · 到期 {c.expiresAt}</div>
               </div>
-              <span className={`badge ${c.status === 'ACTIVE' ? 'badge-accent' : 'badge-muted'}`}>{c.status}</span>
+              <span className={`badge ${c.status === 'ACTIVE' ? 'badge-accent' : 'badge-muted'}`}>{SHARE_STATUS_LABEL[c.status]}</span>
               {c.status === 'ACTIVE' && <button className="btn btn-subtle btn-sm" onClick={() => void localApi.revokeShare(c.id).then(setCards).then(() => app.toast('已撤回，H5 链接立即失效'))}>撤回</button>}
             </div>
           ))}
+          </div>
         </Panel>
       )}
       {tab === 'create' && (

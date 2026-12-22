@@ -1,5 +1,4 @@
 import type {
-  AttendanceDay,
   AuditLog,
   DocItem,
   EnrollmentChange,
@@ -45,31 +44,23 @@ export const LEAVES: LeaveRecord[] = [
   { id: 'LV3', docNo: 'QJ-20261216-03', studentId: 'S03', studentName: '陈一诺', className: '高二(3)班', type: 'PERSONAL', startDate: '2026-12-16', endDate: '2026-12-16', days: 1, reason: '上午事假', status: 'RETURNED', isProxy: false, returned: true },
   { id: 'LV4', docNo: 'QJ-20261215-02', studentId: 'S07', studentName: '赵子墨', className: '高二(5)班', type: 'SICK', startDate: '2026-12-15', endDate: '2026-12-15', days: 1, reason: '发热就医', status: 'RETURNED', isProxy: true, returned: true },
   { id: 'LV5', docNo: 'QJ-20261221-08', studentId: 'S15', studentName: '韩沐辰', className: '高一(2)班', type: 'SICK', startDate: '2026-12-18', endDate: '2026-12-22', days: 5, reason: '住院观察，请假超过 3 天需教务复审', status: 'ACADEMIC_REVIEW', isProxy: false, returned: false },
+  { id: 'LV6', docNo: 'QJ-20261218-04', studentId: 'S04', studentName: '周雨桐', className: '高二(3)班', type: 'PERSONAL', startDate: '2026-12-19', endDate: '2026-12-19', days: 1, reason: '家中事务，已批准待返校销假', status: 'APPROVED', isProxy: false, returned: false },
+  { id: 'LV7', docNo: 'QJ-20261212-01', studentId: 'S05', studentName: '孙嘉树', className: '高二(3)班', type: 'SICK', startDate: '2026-12-12', endDate: '2026-12-12', days: 1, reason: '证明材料不全，已驳回', status: 'REJECTED', isProxy: false, returned: false },
+  { id: 'LV8', docNo: 'QJ-20261210-09', studentId: 'S06', studentName: '吴欣怡', className: '高二(3)班', type: 'PERSONAL', startDate: '2026-12-11', endDate: '2026-12-11', days: 1, reason: '家长主动撤回申请', status: 'CANCELLED', isProxy: false, returned: false },
+  { id: 'LV9', docNo: 'QJ-20261222-02', studentId: 'S08', studentName: '郑浩然', className: '高二(5)班', type: 'SICK', startDate: '2026-12-22', endDate: '2026-12-23', days: 2, reason: '家长刚提交，待流转审批', status: 'SUBMITTED', isProxy: false, returned: false },
 ]
 
-export const ATTENDANCE_TODAY: AttendanceDay = {
-  classId: 'C23',
-  className: '高二(3)班',
-  date: '2026-12-18',
-  expected: 45,
-  actual: 44,
-  status: 'UNSUBMITTED',
-  isProxy: false,
-  absences: [
-    { studentId: 'S02', studentName: '李想', reasonType: 'SICK', note: '病假已批，待晨检确认' },
-    { studentId: 'S01', studentName: '王梓涵', reasonType: 'LATE', note: '07:58 到班，不扣实到' },
-  ],
-}
+export { ATTENDANCE_TODAY } from './attendanceMonth'
 
 export const PERIODS: TimetableSlot[] = [
-  { weekday: 5, period: 1, time: '08:00', subject: '语文', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢' },
-  { weekday: 5, period: 2, time: '08:55', subject: '语文', className: '高二(5)班', room: '博学楼 305', teacher: '林清欢' },
-  { weekday: 5, period: 3, time: '10:05', subject: '备课', className: '—', room: '语文组办公室', teacher: '林清欢' },
-  { weekday: 5, period: 4, time: '11:00', subject: '语文', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢', swap: '代陈老师' },
-  { weekday: 5, period: 5, time: '14:00', subject: '班会', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢' },
-  { weekday: 5, period: 6, time: '14:55', subject: '语文', className: '高二(5)班', room: '博学楼 305', teacher: '林清欢' },
-  { weekday: 5, period: 7, time: '16:00', subject: '答疑', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢' },
-  { weekday: 5, period: 8, time: '19:00', subject: '晚自习', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢' },
+  { weekday: 5, period: 1, time: '08:00', endTime: '08:45', subject: '语文', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢', kind: 'teach' },
+  { weekday: 5, period: 2, time: '08:55', endTime: '09:40', subject: '语文', className: '高二(5)班', room: '博学楼 305', teacher: '林清欢', kind: 'teach' },
+  { weekday: 5, period: 3, time: '10:05', endTime: '10:50', subject: '无授课', className: '—', room: '—', teacher: '林清欢', kind: 'duty' },
+  { weekday: 5, period: 4, time: '11:00', endTime: '11:45', subject: '语文', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢', swap: '代陈老师', kind: 'teach' },
+  { weekday: 5, period: 5, time: '14:00', endTime: '14:45', subject: '语文', className: '高二(5)班', room: '博学楼 305', teacher: '林清欢', swap: '调入', kind: 'teach' },
+  { weekday: 5, period: 6, time: '14:55', endTime: '15:40', subject: '语文', className: '高二(5)班', room: '博学楼 305', teacher: '林清欢', kind: 'teach' },
+  { weekday: 5, period: 7, time: '16:00', endTime: '16:45', subject: '答疑', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢', kind: 'duty' },
+  { weekday: 5, period: 8, time: '19:00', endTime: '20:30', subject: '晚自习', className: '高二(3)班', room: '博学楼 302', teacher: '林清欢', kind: 'duty' },
 ]
 
 export const WEEK_GRID: { weekday: string; slots: string[] }[] = [
@@ -81,9 +72,10 @@ export const WEEK_GRID: { weekday: string; slots: string[] }[] = [
 ]
 
 export const SWAPS: SwapRecord[] = [
-  { id: 'SW1', type: 'SWAP', summary: '周三第 2 节语文 → 周五第 5 节', status: '已生效', applicant: '林清欢', date: '12-16' },
-  { id: 'SW2', type: 'SUBSTITUTE', summary: '周三第 4 节 高二(4)班 数学 · 林清欢代课', status: '待审批', applicant: '刘芳', date: '12-21' },
-  { id: 'SW3', type: 'SWAP', summary: '下周一第 1 节 ↔ 周四第 3 节', status: '待确认', applicant: '林清欢', date: '12-21' },
+  { id: 'SW1', type: 'SWAP', summary: '周三第 2 节语文 → 周五第 5 节', status: '已生效', applicant: '林清欢', date: '12-16', weekday: 3, period: 2, className: '高二(5)班', subject: '语文', room: '博学楼 305', originalText: '周三第 2 节 · 语文 · 高二(5)班', newText: '周五第 5 节 · 语文 · 高二(5)班', targetWeekday: 5, targetPeriod: 5 },
+  { id: 'SW2', type: 'SUBSTITUTE', summary: '周三第 4 节 高二(4)班 数学 · 林清欢代课', status: '待审批', applicant: '刘芳', date: '12-21', weekday: 3, period: 4, className: '高二(4)班', subject: '数学', room: '博学楼 303', originalText: '周三第 4 节 · 数学 · 刘芳', newText: '周三第 4 节 · 数学 · 林清欢代课', substituteTeacher: '林清欢' },
+  { id: 'SW3', type: 'SWAP', summary: '下周一第 1 节 ↔ 周四第 3 节', status: '待确认', applicant: '林清欢', date: '12-21', weekday: 1, period: 1, className: '高二(3)班', subject: '语文', room: '博学楼 302', originalText: '周一第 1 节 · 语文 · 高二(3)班', newText: '周四第 3 节 · 语文 · 高二(3)班', targetWeekday: 4, targetPeriod: 3 },
+  { id: 'SW4', type: 'SUBSTITUTE', summary: '周五第 4 节 高二(3)班 语文 · 代陈老师', status: '已生效', applicant: '陈志远', date: '12-18', weekday: 5, period: 4, className: '高二(3)班', subject: '语文', room: '博学楼 302', originalText: '周五第 4 节 · 原任课教师授课', newText: '周五第 4 节 · 林清欢代陈老师', substituteTeacher: '林清欢' },
 ]
 
 export const EXAMS: ExamSession[] = [
@@ -97,7 +89,14 @@ export const SCORE_ROWS: ScoreRow[] = [
   { studentId: 'S02', studentName: '李想', className: '高二(3)班', scores: { 语文: { status: 'NORMAL', value: 0 }, 数学: { status: 'ABSENT', value: null }, 英语: { status: 'NORMAL', value: 101 } } },
   { studentId: 'S03', studentName: '陈一诺', className: '高二(3)班', scores: { 语文: { status: 'NORMAL', value: 121 }, 数学: { status: 'DEFERRED', value: null }, 英语: { status: 'NORMAL', value: 118 } } },
   { studentId: 'S04', studentName: '周雨桐', className: '高二(3)班', scores: { 语文: { status: 'NORMAL', value: 114 }, 数学: { status: 'NORMAL', value: 109 }, 英语: { status: 'NORMAL', value: 116 } } },
+  { studentId: 'S05', studentName: '孙嘉树', className: '高二(3)班', scores: { 语文: { status: 'NORMAL', value: 97 }, 数学: { status: 'NORMAL', value: 91 }, 英语: { status: 'NORMAL', value: 103 } } },
+  { studentId: 'S06', studentName: '吴欣怡', className: '高二(3)班', scores: { 语文: { status: 'NORMAL', value: 126 }, 数学: { status: 'NORMAL', value: 118 }, 英语: { status: 'NORMAL', value: 129 } } },
   { studentId: 'S07', studentName: '赵子墨', className: '高二(5)班', scores: { 语文: { status: 'NORMAL', value: 99 }, 数学: { status: 'NORMAL', value: 88 }, 英语: { status: 'NORMAL', value: 104 } } },
+  { studentId: 'S08', studentName: '郑浩然', className: '高二(5)班', scores: { 语文: { status: 'NORMAL', value: 111 }, 数学: { status: 'NORMAL', value: 102 }, 英语: { status: 'NORMAL', value: 97 } } },
+  { studentId: 'S09', studentName: '林语汐', className: '高二(5)班', scores: { 语文: { status: 'NORMAL', value: 118 }, 数学: { status: 'NORMAL', value: 107 }, 英语: { status: 'NORMAL', value: 121 } } },
+  { studentId: 'S10', studentName: '黄俊杰', className: '高二(5)班', scores: { 语文: { status: 'NORMAL', value: 86 }, 数学: { status: 'NORMAL', value: 79 }, 英语: { status: 'NORMAL', value: 92 } } },
+  { studentId: 'S11', studentName: '许梦琪', className: '高二(5)班', scores: { 语文: { status: 'NORMAL', value: 123 }, 数学: { status: 'NORMAL', value: 115 }, 英语: { status: 'NORMAL', value: 127 } } },
+  { studentId: 'S12', studentName: '何宇航', className: '高二(5)班', scores: { 语文: { status: 'NORMAL', value: 104 }, 数学: { status: 'ABSENT', value: null }, 英语: { status: 'NORMAL', value: 99 } } },
 ]
 
 export const ENROLL_CHANGES: EnrollmentChange[] = [

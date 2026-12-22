@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { ExportJob, GrowthReport, Student } from '../types'
+import { EXPORT_STATUS_LABEL } from '../utils/labels'
 
 export function ReportPage() {
   const { studentId = '' } = useParams()
@@ -49,7 +50,7 @@ export function ReportPage() {
           )}
           <button className="btn btn-subtle" onClick={() => void localApi.startExport(stu.id).then(setJob)}>异步导出 PDF</button>
         </div>
-        {job && <div className="tile" style={{ marginTop: 12 }}>导出任务 {job.id} · {job.status} · {job.progress}% {job.status === 'SUCCESS' ? `· 可下载 ${job.fileName}（本地模拟）` : ''}</div>}
+        {job && <div className="tile" style={{ marginTop: 12 }}>导出任务 {job.id} · {EXPORT_STATUS_LABEL[job.status]} · {job.progress}% {job.status === 'SUCCESS' ? `· 可下载 ${job.fileName}（本地模拟）` : ''}</div>}
       </div>
     </div>
   )

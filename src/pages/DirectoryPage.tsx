@@ -5,6 +5,7 @@ import { canManageDorm } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { Classroom, Dorm, StaffMember, Student } from '../types'
+import { ENROLL_STATUS_LABEL, roleLabel } from '../utils/labels'
 
 export function DirectoryPage() {
   const app = useApp()
@@ -93,7 +94,7 @@ export function DirectoryPage() {
                       <td>{s.gender}</td>
                       {boarding && <td><ModeBadge mode={s.mode} /></td>}
                       {boarding && <td>{s.dormId ? <button className="link-stu accent-c" onClick={() => { setDormId(s.dormId!); setParams({ tab: 'dorms' }) }}>{dormName(s.dormId)}</button> : <span className="muted">—</span>}</td>}
-                      <td><span className="badge badge-accent">{s.status === 'ENROLLED' ? '在读' : s.status === 'SUSPENDED' ? '休学' : '转出'}</span></td>
+                      <td><span className="badge badge-accent">{ENROLL_STATUS_LABEL[s.status] ?? s.status}</span></td>
                       <td><button className="btn btn-subtle btn-sm" onClick={() => nav(`/students/${s.id}`)}>查看档案</button></td>
                     </tr>
                   ))}
@@ -150,6 +151,7 @@ export function DirectoryPage() {
                 {Array.from({ length: Math.max(0, selected.cap - occupants.length) }).map((_, i) => <div key={i} className="bed-slot empty"><span className="xs">空余</span></div>)}
               </div>
               <div className="lbl">已入住学生信息</div>
+              <div className="zebra-list">
               {occupants.map((s) => (
                 <div key={s.id} className="occ-card">
                   <span className="avatar-s">{s.name[0]}</span>
@@ -158,6 +160,7 @@ export function DirectoryPage() {
                   <button className="btn btn-subtle btn-sm" onClick={() => nav(`/students/${s.id}`)}>学生档案</button>
                 </div>
               ))}
+              </div>
             </Panel>
           </div>
         </>
@@ -168,7 +171,7 @@ export function DirectoryPage() {
           <div className="biz-scroll">
             <table className="biz-table">
               <thead><tr><th>姓名</th><th>职务</th><th>部门</th><th>手机</th><th>角色</th></tr></thead>
-              <tbody>{staff.map((t) => <tr key={t.id}><td className="b">{t.name}</td><td>{t.title}</td><td>{t.dept}</td><td className="mono">{t.phoneMasked}</td><td>{t.roles.join(' / ')}</td></tr>)}</tbody>
+              <tbody>{staff.map((t) => <tr key={t.id}><td className="b">{t.name}</td><td>{t.title}</td><td>{t.dept}</td><td className="mono">{t.phoneMasked}</td><td>{t.roles.map((r) => roleLabel(r)).join(' / ')}</td></tr>)}</tbody>
             </table>
           </div>
         </Panel>

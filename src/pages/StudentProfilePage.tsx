@@ -5,6 +5,7 @@ import { canDecrypt } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { Dorm, EnrollmentChange, LeaveRecord, Student } from '../types'
+import { APPROVAL_STATUS_LABEL, CHANGE_TYPE_LABEL, leaveStatusLabel } from '../utils/labels'
 
 export function StudentProfilePage() {
   const { id = '' } = useParams()
@@ -106,17 +107,21 @@ export function StudentProfilePage() {
             <div className="stat"><span className="v">{stu.leaveCount30d}</span><span className="k">近30天请假</span></div>
             <div className="stat"><span className="v">{leaves.length}</span><span className="k">本学期假条</span></div>
           </div>
+          <div className="zebra-list">
           {leaves.map((l) => (
-            <div key={l.id} className="mini-row"><span>{l.studentName} · {l.type === 'SICK' ? '病假' : '事假'} · {l.startDate}</span><span className="badge badge-muted">{l.status}</span></div>
+            <div key={l.id} className="mini-row"><span>{l.studentName} · {l.type === 'SICK' ? '病假' : '事假'} · {l.startDate}</span><span className="badge badge-muted">{leaveStatusLabel(l.status, l.returned)}</span></div>
           ))}
+          </div>
           {leaves.length === 0 && <div className="xs muted">暂无请假记录</div>}
           <div className="b" style={{ marginTop: 8 }}>成绩与成长报告</div>
           <div className="xs muted">成绩以百分位区间呈现，缺考/缓考不显示为 0 分。</div>
           <Link className="btn btn-primary btn-sm" to={`/reports/${stu.id}`} style={{ alignSelf: 'flex-start' }}>预览学期成长报告</Link>
           <div className="b" style={{ marginTop: 8 }}>学籍异动历史</div>
+          <div className="zebra-list">
           {changes.map((c) => (
-            <div key={c.id} className="mini-row"><span>{c.changeType} · {c.effectiveDate}</span><span className="badge badge-warm">{c.approvalStatus}</span></div>
+            <div key={c.id} className="mini-row"><span>{CHANGE_TYPE_LABEL[c.changeType]} · {c.effectiveDate}</span><span className="badge badge-warm">{APPROVAL_STATUS_LABEL[c.approvalStatus]}</span></div>
           ))}
+          </div>
           {changes.length === 0 && <div className="xs muted">暂无异动流水</div>}
         </div>
       </div>
