@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageTabs, Panel } from '../components/ui/BizChrome'
-import { WEEK_GRID } from '../mocks/ops'
 import { DEMO_PERIOD, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEKDAY_NAMES, findSlot } from '../mocks/timetable'
-import { canObservePeerLessons, canSeeSchoolTimetable, peerObserverName } from '../permissions/rbac'
+import { canObservePeerLessons, canSeeSchoolTimetable, peerObserverName, timetableCenterGradeScope } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { PeerLesson, RelatedClass, SwapRecord, TimetableSlot } from '../types'
@@ -58,6 +57,9 @@ export function TimetablePage() {
   const [busySlots, setBusySlots] = useState<TimetableSlot[]>([])
   const [peerSubject, setPeerSubject] = useState('')
   const [freeOnly, setFreeOnly] = useState(false)
+  const [centerClasses, setCenterClasses] = useState<{ id: string; name: string; grade: string; homeroom: string; count: number }[]>([])
+  const [centerClassId, setCenterClassId] = useState<string | null>(null)
+  const [centerSlots, setCenterSlots] = useState<TimetableSlot[]>([])
 
   const reload = () => {
     void localApi.listSwaps().then(setSwaps)
@@ -67,6 +69,7 @@ export function TimetablePage() {
     void localApi.listPeerLessons().then(setPeerLessons)
     if (observerName) void localApi.listObserverBusySlots(observerName).then(setBusySlots)
     else setBusySlots([])
+    void localApi.listCenterClasses().then(setCenterClasses)
   }
   useEffect(() => { reload() }, [classId, observerName])
   useEffect(() => {
@@ -87,6 +90,22 @@ export function TimetablePage() {
     .filter((item) => !freeOnly || !busySlots.some((s) => s.weekday === item.weekday && s.period === item.period))
     .sort((a, b) => a.weekday - b.weekday || a.period - b.period || a.className.localeCompare(b.className, 'zh'))
   const isFreeAt = (weekday: number, period: number) => !busySlots.some((s) => s.weekday === weekday && s.period === period)
+  const gradeScope = timetableCenterGradeScope(app.role)
+  const visibleCenterClasses = centerClasses.filter((c) => !gradeScope || c.grade === gradeScope)
+  const centerGrades = ['高一', '高二', '高三'].filter((grade) => visibleCenterClasses.some((c) => c.grade === grade))
+  const selectedCenterClass = visibleCenterClasses.find((c) => c.id === centerClassId) ?? null
+
+  useEffect(() => {
+    if (!centerClassId) {
+      setCenterSlots([])
+      return
+    }
+    if (!visibleCenterClasses.some((c) => c.id === centerClassId)) {
+      setCenterClassId(null)
+      return
+    }
+    void localApi.getClassTimetable(centerClassId).then(setCenterSlots)
+  }, [centerClassId, app.role, centerClasses])
 
   const openApply = (slot: TimetableSlot) => {
     setDraft({
@@ -140,7 +159,7 @@ export function TimetablePage() {
           ['week', '我的课表'],
           ...(canObserve ? [['peer', '同学科听课'] as [string, string]] : []),
           ['swap', '调代课申请记录'],
-          ...(canSeeSchool ? [['school', '全校课表'] as [string, string]] : []),
+          ...(canSeeSchool ? [['school', '课表中心'] as [string, string]] : []),
           ['hours', '课时统计'],
         ]}
         value={tab}
@@ -226,7 +245,7 @@ export function TimetablePage() {
             </div>
             <button className={`chip-btn ${freeOnly ? 'active' : ''}`} onClick={() => setFreeOnly((v) => !v)}>仅看本人空闲可听课</button>
           </div>
-          <div className="xs muted">本人该时段没有授课、班会、答疑或晚自习时，标记为「空闲可听课」。本列表不含其他学科，也不开放全校课表。</div>
+          <div className="xs muted">本人该时段没有授课、班会、答疑或晚自习时，标记为「空闲可听课」。本列表不含其他学科，也不开放课表中心。</div>
           <div className="biz-scroll">
             <table className="biz-table">
               <thead>
@@ -255,15 +274,62 @@ export function TimetablePage() {
           <div className="page-foot"><span>共 {visiblePeerLessons.length} 节可查阅</span><span>当前学科：{activeSubject || '—'}</span></div>
         </Panel>
       )}
-      {tab === 'school' && (
-        <Panel title="全校课表总览" extra={<span className="xs muted">已叠加调代课与调休</span>}>
-          <div className="week-grid">
-            <div className="week-cell head">节次</div>
-            {WEEK_GRID.map((d) => <div key={d.weekday} className="week-cell head">{d.weekday}</div>)}
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} style={{ display: 'contents' }}>
-                <div className="week-cell head">第 {i + 1} 节</div>
-                {WEEK_GRID.map((d) => <div key={d.weekday + i} className="week-cell">{`${d.slots[i]} · 巡课`}</div>)}
+      {tab === 'school' && canSeeSchool && !selectedCenterClass && (
+        <Panel
+          fill={false}
+          title="课表中心"
+          extra={<span className="xs muted">{gradeScope ? `仅展示${gradeScope}各班级` : '按年级查看全校各班级课表'}</span>}
+        >
+          {centerGrades.map((grade) => (
+            <div key={grade} className="grade-block">
+              {!gradeScope && <div className="b">{grade}</div>}
+              <div className="class-card-grid">
+                {visibleCenterClasses.filter((c) => c.grade === grade).map((c) => (
+                  <button key={c.id} className="class-card" onClick={() => setCenterClassId(c.id)}>
+                    <b>{c.name}</b>
+                    <span className="xs muted">{c.grade} · 班主任 {c.homeroom}</span>
+                    <span className="xs muted">{c.count} 人 · 查看本班周课表</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </Panel>
+      )}
+      {tab === 'school' && canSeeSchool && selectedCenterClass && (
+        <Panel
+          fill={false}
+          title={`${selectedCenterClass.name} 周课表`}
+          extra={<button className="btn btn-subtle btn-sm" onClick={() => setCenterClassId(null)}>返回班级列表</button>}
+        >
+          <div className="xs muted">{selectedCenterClass.grade} · 班主任 {selectedCenterClass.homeroom} · 每格为本班该节次的科目、教师与地点</div>
+          <div className="tt-grid">
+            <div className="tt-head">节次</div>
+            {WEEKDAY_NAMES.map((name, i) => (
+              <div key={name} className={`tt-head ${i + 1 === DEMO_WEEKDAY ? 'today' : ''}`}>{name}{i + 1 === DEMO_WEEKDAY ? ' · 今日' : ''}</div>
+            ))}
+            {PERIODS_META.map((meta) => (
+              <div key={meta.period} className="tt-row">
+                <div className={`tt-period ${meta.period === DEMO_PERIOD ? 'now' : ''}`}>
+                  <b>第 {meta.period} 节</b>
+                  <span className="xs muted">{meta.start}–{meta.end}</span>
+                </div>
+                {WEEKDAY_NAMES.map((_, i) => {
+                  const weekday = i + 1
+                  const slot = findSlot(centerSlots, weekday, meta.period)
+                  const isToday = weekday === DEMO_WEEKDAY
+                  const isNow = isToday && meta.period === DEMO_PERIOD
+                  if (!slot) {
+                    return <div key={weekday} className={`tt-card empty ${isToday ? 'today' : ''}`}><span className="xs muted">空堂</span></div>
+                  }
+                  return (
+                    <div key={weekday} className={`tt-card ${SUBJECT_TONE[slot.subject] ?? ''} ${isToday ? 'today' : ''} ${isNow ? 'now' : ''}`}>
+                      <b>{slot.subject}</b>
+                      <span className="xs muted">{slot.teacher}</span>
+                      <span className="xs muted">{slot.room}</span>
+                    </div>
+                  )
+                })}
               </div>
             ))}
           </div>

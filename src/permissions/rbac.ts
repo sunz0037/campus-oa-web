@@ -93,6 +93,12 @@ export function canSeeSchoolTimetable(role: RoleCode): boolean {
   return role !== 'TEACHER' && role !== 'SUBJECT_LEAD'
 }
 
+/** 课表中心可见年级：年级主任只看本年级，校领导及未单独说明的教务/管理员看全部年级。 */
+export function timetableCenterGradeScope(role: RoleCode): string | null {
+  if (role === 'GRADE_DIRECTOR') return GRADE_DIRECTOR_GRADE
+  return null
+}
+
 /** 教师、班主任与科目负责人可查阅同学科其他教师授课，用于空闲时段听课。 */
 export function canObservePeerLessons(role: RoleCode): boolean {
   return role === 'TEACHER' || role === 'SUBJECT_LEAD'
