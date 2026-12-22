@@ -230,6 +230,18 @@ export interface RelatedClass {
   relation: 'homeroom' | 'teaching'
 }
 
+export interface PeerLesson {
+  id: string
+  subject: string
+  className: string
+  weekday: number
+  period: number
+  time: string
+  endTime: string
+  room: string
+  teacher: string
+}
+
 export interface SwapRecord {
   id: string
   type: 'SWAP' | 'SUBSTITUTE'

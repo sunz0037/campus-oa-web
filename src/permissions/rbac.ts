@@ -93,6 +93,17 @@ export function canSeeSchoolTimetable(role: RoleCode): boolean {
   return role !== 'TEACHER' && role !== 'SUBJECT_LEAD'
 }
 
+/** 教师、班主任与科目负责人可查阅同学科其他教师授课，用于空闲时段听课。 */
+export function canObservePeerLessons(role: RoleCode): boolean {
+  return role === 'TEACHER' || role === 'SUBJECT_LEAD'
+}
+
+export function peerObserverName(role: RoleCode): '林清欢' | '沈明远' | null {
+  if (role === 'TEACHER') return '林清欢'
+  if (role === 'SUBJECT_LEAD') return '沈明远'
+  return null
+}
+
 /** 校园名录学生可见范围：教师看关联班级，年级主任看本年级，其余角色保持全校。 */
 export function canViewStudent(role: RoleCode, student: Pick<Student, 'classId' | 'grade'>): boolean {
   if (role === 'TEACHER') return TEACHER_CLASS_IDS.has(student.classId)

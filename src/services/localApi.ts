@@ -4,6 +4,7 @@ import { HISTORY_RESULTS } from '../mocks/historyScores'
 import { AUDIT_LOGS, ATTENDANCE_TODAY, DOCS, ENROLL_CHANGES, EXAMS, LEAVES, NOTES, NOTICES, REPORTS, SCORE_ROWS, SHARE_CARDS, SWAPS, TODOS } from '../mocks/ops'
 import { CLASSROOMS, DORMS, STAFF, STUDENTS } from '../mocks/school'
 import { SUBJECT_LEAD_EXAMS, SUBJECT_LEAD_PROGRESS, SUBJECT_LEAD_ROSTERS } from '../mocks/subjectLead'
+import { PEER_LESSONS, observerBusySlots } from '../mocks/peerLessons'
 import { CLASS_TIMETABLES, DEMO_TODAY, RELATED_CLASSES, TEACHER_WEEK } from '../mocks/timetable'
 import { parseCsv } from '../utils/csv'
 import { FULL_SCORE, SCORE_SUBJECTS } from '../utils/scores'
@@ -383,6 +384,14 @@ export const localApi = {
 
   getClassTimetable(classId: string) {
     return delay(clone(memory.classTimetables[classId] ?? []))
+  },
+
+  listPeerLessons() {
+    return delay(clone(PEER_LESSONS))
+  },
+
+  listObserverBusySlots(observer: '林清欢' | '沈明远') {
+    return delay(clone(observerBusySlots(observer)))
   },
 
   listExams() {
