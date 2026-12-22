@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { PageTabs, Panel } from '../components/ui/BizChrome'
 import { WEEK_GRID } from '../mocks/ops'
 import { DEMO_PERIOD, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEKDAY_NAMES, findSlot } from '../mocks/timetable'
+import { canSeeSchoolTimetable } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { RelatedClass, SwapRecord, TimetableSlot } from '../types'
@@ -40,7 +41,9 @@ function badgeText(rec: SwapRecord): string {
 export function TimetablePage() {
   const app = useApp()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') || 'week'
+  const requestedTab = params.get('tab') || 'week'
+  const canSeeSchool = canSeeSchoolTimetable(app.role)
+  const tab = requestedTab === 'school' && !canSeeSchool ? 'week' : requestedTab
   const [swaps, setSwaps] = useState<SwapRecord[]>([])
   const [mine, setMine] = useState<TimetableSlot[]>([])
   const [classes, setClasses] = useState<RelatedClass[]>([])
@@ -57,6 +60,9 @@ export function TimetablePage() {
     void localApi.getClassTimetable(classId).then(setClassSlots)
   }
   useEffect(() => { reload() }, [classId])
+  useEffect(() => {
+    if (requestedTab === 'school' && !canSeeSchool) setParams({ tab: 'week' }, { replace: true })
+  }, [requestedTab, canSeeSchool, setParams])
 
   const slots = mode === 'mine' ? mine : classSlots
   const selectedClass = classes.find((c) => c.id === classId)
@@ -108,7 +114,16 @@ export function TimetablePage() {
 
   return (
     <div className="page-body">
-      <PageTabs tabs={[['week', '我的课表'], ['swap', '调代课申请记录'], ['school', '全校课表'], ['hours', '课时统计']]} value={tab} onChange={(id) => setParams({ tab: id })} />
+      <PageTabs
+        tabs={[
+          ['week', '我的课表'],
+          ['swap', '调代课申请记录'],
+          ...(canSeeSchool ? [['school', '全校课表'] as [string, string]] : []),
+          ['hours', '课时统计'],
+        ]}
+        value={tab}
+        onChange={(id) => setParams({ tab: id })}
+      />
       {tab === 'week' && (
         <>
           <div className="between wrap-gap">

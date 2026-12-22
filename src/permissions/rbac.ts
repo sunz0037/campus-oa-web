@@ -83,6 +83,10 @@ export function canEditScores(role: RoleCode): boolean {
   return role === 'TEACHER' || role === 'ACADEMIC_ADMIN' || role === 'SYS_ADMIN'
 }
 
+export function canSeeSchoolTimetable(role: RoleCode): boolean {
+  return role !== 'TEACHER' && role !== 'SUBJECT_LEAD'
+}
+
 export function pathToModule(pathname: string): ModuleId | null {
   if (pathname.startsWith('/workspace')) return 'workspace'
   if (pathname.startsWith('/attendance')) return 'attendance'
