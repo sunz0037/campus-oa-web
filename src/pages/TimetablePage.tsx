@@ -257,7 +257,7 @@ export function TimetablePage() {
             </div>
           </div>
           <div className="xs muted">格子中展示该学科成员教师与上课地点。仅当前学科，不含其他学科。</div>
-          <div className="peer-grid" style={{ gridTemplateColumns: `78px repeat(${Math.max(peerClasses.length, 1)}, minmax(120px, 1fr))` }}>
+          <div className="peer-grid" style={{ gridTemplateColumns: `68px repeat(${Math.max(peerClasses.length, 1)}, 132px)` }}>
             <div className="tt-head">节次</div>
             {peerClasses.map((className) => <div key={className} className="tt-head">{className}</div>)}
             {PERIODS_META.map((meta) => (
@@ -269,10 +269,10 @@ export function TimetablePage() {
                 {peerClasses.map((className) => {
                   const lesson = peerDayLessons.find((item) => item.className === className && item.period === meta.period)
                   if (!lesson) {
-                    return <div key={className} className="tt-card empty"><span className="xs muted">无课</span></div>
+                    return <div key={className} className="tt-card empty peer-cell"><span className="xs muted">无课</span></div>
                   }
                   return (
-                    <div key={className} className={`tt-card ${SUBJECT_TONE[lesson.subject] ?? ''}`}>
+                    <div key={className} className={`tt-card peer-cell ${SUBJECT_TONE[lesson.subject] ?? ''}`}>
                       <b>{lesson.teacher}</b>
                       <span className="xs muted">{lesson.room}</span>
                     </div>
