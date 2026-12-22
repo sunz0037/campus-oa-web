@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageTabs, Panel } from '../components/ui/BizChrome'
+import { peerLessonGrade } from '../mocks/peerLessons'
 import { DEMO_PERIOD, DEMO_TODAY, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEKDAY_NAMES, findSlot } from '../mocks/timetable'
 import { canObservePeerLessons, canSeeSchoolTimetable, peerObserverName, timetableCenterGradeScope } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
@@ -57,6 +58,7 @@ export function TimetablePage() {
   const [busySlots, setBusySlots] = useState<TimetableSlot[]>([])
   const [peerSubject, setPeerSubject] = useState('')
   const [peerWeekday, setPeerWeekday] = useState(DEMO_WEEKDAY)
+  const [peerGrade, setPeerGrade] = useState('')
   const [centerClasses, setCenterClasses] = useState<{ id: string; name: string; grade: string; homeroom: string; count: number }[]>([])
   const [centerClassId, setCenterClassId] = useState<string | null>(null)
   const [centerSlots, setCenterSlots] = useState<TimetableSlot[]>([])
@@ -86,8 +88,22 @@ export function TimetablePage() {
   ])]
   const activeSubject = taughtSubjects.includes(peerSubject) ? peerSubject : (taughtSubjects[0] ?? '')
   const peerDayLessons = peerLessons.filter((item) => item.subject === activeSubject && item.weekday === peerWeekday)
-  const peerClasses = [...new Set(peerLessons.filter((item) => item.subject === activeSubject).map((item) => item.className))]
-    .sort((a, b) => a.localeCompare(b, 'zh'))
+  const peerGrades = ['高一', '高二', '高三'].filter((grade) => peerLessons.some((item) => item.subject === activeSubject && peerLessonGrade(item.className) === grade))
+  const observerGradeCounts = peerLessons
+    .filter((item) => item.teacher === observerName)
+    .reduce<Record<string, number>>((acc, item) => {
+      const grade = peerLessonGrade(item.className)
+      acc[grade] = (acc[grade] ?? 0) + 1
+      return acc
+    }, {})
+  const mainObserverGrade = Object.entries(observerGradeCounts).sort((a, b) => b[1] - a[1])[0]?.[0]
+  const fallbackGrade = peerGrades.includes('高二') ? '高二' : (peerGrades[0] ?? '')
+  const activeGrade = peerGrades.includes(peerGrade) ? peerGrade : (mainObserverGrade && peerGrades.includes(mainObserverGrade) ? mainObserverGrade : fallbackGrade)
+  const peerClasses = [...new Set(peerLessons.filter((item) => item.subject === activeSubject && peerLessonGrade(item.className) === activeGrade).map((item) => item.className))]
+    .sort((a, b) => {
+      const num = (name: string) => Number(name.match(/\((\d+)\)/)?.[1] ?? 0)
+      return num(a) - num(b) || a.localeCompare(b, 'zh')
+    })
   const peerDates = WEEKDAY_NAMES.map((name, index) => {
     const weekday = index + 1
     const date = new Date(`${DEMO_TODAY}T00:00:00`)
@@ -245,7 +261,10 @@ export function TimetablePage() {
           <div className="between wrap-gap">
             <div className="row wrap-gap">
               {taughtSubjects.map((subject) => (
-                <button key={subject} className={`chip-btn ${activeSubject === subject ? 'active' : ''}`} onClick={() => setPeerSubject(subject)}>{subject}</button>
+                <button key={subject} className={`chip-btn ${activeSubject === subject ? 'active' : ''}`} onClick={() => { setPeerSubject(subject); setPeerGrade('') }}>{subject}</button>
+              ))}
+              {peerGrades.map((grade) => (
+                <button key={grade} className={`chip-btn ${activeGrade === grade ? 'active' : ''}`} onClick={() => setPeerGrade(grade)}>{grade}</button>
               ))}
             </div>
             <div className="row wrap-gap">
@@ -256,13 +275,14 @@ export function TimetablePage() {
               ))}
             </div>
           </div>
-          <div className="xs muted">格子中展示该学科成员教师与上课地点。仅当前学科，不含其他学科。</div>
+          <div className="xs muted">格子中展示该学科成员教师与上课地点。仅当前学科，不含其他学科。班级列随所选年级变化。</div>
+          <div className="peer-grid-wrap">
           <div className="peer-grid" style={{ gridTemplateColumns: `68px repeat(${Math.max(peerClasses.length, 1)}, 132px)` }}>
-            <div className="tt-head">节次</div>
+            <div className="tt-head peer-sticky">节次</div>
             {peerClasses.map((className) => <div key={className} className="tt-head">{className}</div>)}
             {PERIODS_META.map((meta) => (
               <div key={meta.period} className="tt-row">
-                <div className={`tt-period ${peerWeekday === DEMO_WEEKDAY && meta.period === DEMO_PERIOD ? 'now' : ''}`}>
+                <div className={`tt-period peer-sticky ${peerWeekday === DEMO_WEEKDAY && meta.period === DEMO_PERIOD ? 'now' : ''}`}>
                   <b>第 {meta.period} 节</b>
                   <span className="xs muted">{meta.start}–{meta.end}</span>
                 </div>
@@ -281,7 +301,8 @@ export function TimetablePage() {
               </div>
             ))}
           </div>
-          <div className="page-foot"><span>当天可切换本周其他日期</span><span>当前学科：{activeSubject || '—'}</span></div>
+          </div>
+          <div className="page-foot"><span>当天可切换本周其他日期</span><span>当前学科：{activeSubject || '—'} · {activeGrade || '—'}</span></div>
         </Panel>
       )}
       {tab === 'school' && canSeeSchool && !selectedCenterClass && (
