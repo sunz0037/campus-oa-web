@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ModeBadge } from '../components/ui/BizChrome'
-import { canDecrypt } from '../permissions/rbac'
+import { canDecrypt, canViewStudent } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { Dorm, EnrollmentChange, LeaveRecord, Student } from '../types'
@@ -18,18 +18,33 @@ export function StudentProfilePage() {
   const [changes, setChanges] = useState<EnrollmentChange[]>([])
   const [plainPhone, setPlainPhone] = useState('')
   const [plainId, setPlainId] = useState('')
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
+    setLoaded(false)
+    setPlainPhone('')
+    setPlainId('')
     void Promise.all([localApi.getStudent(id), localApi.listDorms(), localApi.listStudents(), localApi.listLeaves(), localApi.listChanges()]).then(([s, d, all, lv, ch]) => {
       setStu(s)
       setDorms(d)
-      setMates(all.filter((x) => s?.dormId && x.dormId === s.dormId))
+      setMates(all.filter((x) => s?.dormId && x.dormId === s.dormId && canViewStudent(app.role, x)))
       setLeaves(lv.filter((x) => x.studentId === id))
       setChanges(ch.filter((x) => x.studentId === id))
+      setLoaded(true)
     })
-  }, [id])
+  }, [id, app.role])
 
+  if (!loaded) return <div className="glass biz-panel">正在载入学生档案…</div>
   if (!stu) return <div className="glass biz-panel">未找到该学生档案</div>
+  if (!canViewStudent(app.role, stu)) {
+    return (
+      <div className="glass biz-panel">
+        <div className="b">无权查看该学生档案</div>
+        <div className="xs muted" style={{ marginTop: 8 }}>当前角色仅可查看权限范围内的学生信息。</div>
+        <button className="btn btn-subtle btn-sm" style={{ marginTop: 12 }} onClick={() => nav('/directory')}>返回名录</button>
+      </div>
+    )
+  }
   const dorm = dorms.find((d) => d.id === stu.dormId)
   const boarding = app.settings.boardingEnabled
   const decryptOk = canDecrypt(app.role, stu.status === 'ENROLLED')

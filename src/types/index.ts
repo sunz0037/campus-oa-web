@@ -395,3 +395,34 @@ export interface SchoolSettings {
   boardingEnabled: boolean
   city: string
 }
+
+export interface SubjectLeadExam {
+  id: string
+  name: string
+  date: string
+  grade: string
+  status: string
+}
+
+export interface SubjectLeadClassRoster {
+  examId: string
+  className: string
+  grade: string
+  teacher: string
+  rows: ScoreRow[]
+}
+
+export interface SubjectLeadChapter {
+  index: number
+  title: string
+}
+
+export interface SubjectLeadProgress {
+  className: string
+  grade: string
+  teacher: string
+  completedCount: number
+  currentIndex: number
+  pace: '超前' | '同步' | '落后'
+  note: string
+}

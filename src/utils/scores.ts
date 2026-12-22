@@ -22,6 +22,18 @@ function validValues(rows: ScoreRow[], subject: string): number[] {
     .map((cell) => cell!.value as number)
 }
 
+export function medianScore(values: number[]): number {
+  if (!values.length) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  const raw = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+  return Math.round(raw * 10) / 10
+}
+
+export function subjectValues(rows: ScoreRow[], subject: string): number[] {
+  return validValues(rows, subject)
+}
+
 export function analyzeSubject(rows: ScoreRow[], subject: string): SubjectStat {
   const values = validValues(rows, subject)
   const attended = values.length

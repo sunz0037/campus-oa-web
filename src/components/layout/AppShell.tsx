@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ROLE_SHORT, ROLES } from '../../mocks/catalog'
-import { INLINE_NAV, PRIMARY_NAV, canAccess, modulesFor, pathToModule } from '../../permissions/rbac'
+import { INLINE_NAV, PRIMARY_NAV, canAccess, modulesFor, pathToModule, studentsVisibleTo } from '../../permissions/rbac'
 import { localApi } from '../../services/localApi'
 import { useApp } from '../../store/AppContext'
 import type { Student } from '../../types'
@@ -58,8 +58,8 @@ export function AppShell() {
   }, [])
 
   useEffect(() => {
-    void localApi.searchStudents(q).then(setHits)
-  }, [q, cmdk])
+    void localApi.searchStudents(q).then((list) => setHits(studentsVisibleTo(app.role, list)))
+  }, [q, cmdk, app.role])
 
   useEffect(() => {
     void localApi.listNotices().then((list) => setUnread(list.filter((n) => n.unread).length))

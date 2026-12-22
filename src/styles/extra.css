@@ -105,6 +105,15 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 [data-theme="night"] .sub-dayi { background: color-mix(in srgb, #5EEAD4 12%, var(--glass-solid)); }
 [data-theme="night"] .sub-zixi { background: color-mix(in srgb, #A3ADC8 12%, var(--glass-solid)); }
 
+.week-track { display: flex; flex-direction: column; gap: 6px; }
+.exam-block { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.chapter-table { min-width: 1180px; }
+.chapter-table th.chapter-col, .chapter-table td.chapter-col { text-align: center; padding-left: 4px; padding-right: 4px; width: 28px; }
+.chapter-table td:last-child { min-width: 220px; white-space: normal; }
+.chapter-dot { font-size: 12px; }
+.chapter-dot.done { color: var(--accent); }
+.chapter-dot.current { color: var(--warm); font-weight: 700; }
+.chapter-dot.todo { color: var(--muted); }
 .score-cell { display: flex; align-items: center; gap: 8px; }
 .analysis-drawer { max-width: 640px; }
 .analysis-kpis .biz-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
