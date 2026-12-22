@@ -63,8 +63,6 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 .month-cal-cell.warn { border-color: color-mix(in srgb, var(--warm) 35%, transparent); }
 .month-cal-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; font-size: 10.5px; color: var(--muted); }
 
-.tt-legend { display: flex; flex-wrap: wrap; gap: 6px; }
-.tt-chip { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--subtle); }
 .tt-grid { display: grid; grid-template-columns: 78px repeat(5, minmax(0, 1fr)); gap: 8px; }
 .tt-row { display: contents; }
 .tt-head { font-size: 12px; font-weight: 700; color: var(--muted); padding: 6px 4px; }
@@ -77,8 +75,6 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 .tt-card.now { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
 .tt-card.swapped { border-color: color-mix(in srgb, var(--warm) 45%, var(--divider)); }
 .tt-swap-hint { color: var(--warm); line-height: 1.3; max-width: 100%; }
-.today-chip { background: var(--accent-soft); color: var(--accent); }
-.now-chip { background: var(--warm-soft); color: var(--warm); }
 
 .sub-yuwen { border-left-color: #2C4A6E; background: color-mix(in srgb, #2C4A6E 10%, var(--glass-solid)); }
 .sub-shuxue { border-left-color: #1F5E46; background: color-mix(in srgb, #1F5E46 10%, var(--glass-solid)); }
@@ -107,7 +103,6 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 [data-theme="night"] .sub-banhui { border-left-color: #FDBA74; background: color-mix(in srgb, #FDBA74 12%, var(--glass-solid)); }
 [data-theme="night"] .sub-dayi { border-left-color: #5EEAD4; background: color-mix(in srgb, #5EEAD4 12%, var(--glass-solid)); }
 [data-theme="night"] .sub-zixi { border-left-color: #A3ADC8; background: color-mix(in srgb, #A3ADC8 12%, var(--glass-solid)); }
-.tt-chip.sub-yuwen, .tt-chip.sub-shuxue, .tt-chip.sub-yingyu, .tt-chip.sub-banhui, .tt-chip.sub-dayi, .tt-chip.sub-zixi { border-left: 3px solid currentColor; }
 
 .import-modal { width: min(720px, 100%); max-height: 80vh; overflow: auto; }
 .modal-mask.open .import-modal { margin-top: 0; }

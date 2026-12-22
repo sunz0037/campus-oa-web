@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageTabs, Panel } from '../components/ui/BizChrome'
 import { WEEK_GRID } from '../mocks/ops'
@@ -106,8 +106,6 @@ export function TimetablePage() {
     })
   }
 
-  const legend = useMemo(() => ['语文', '数学', '英语', '班会', '答疑', '晚自习'], [])
-
   return (
     <div className="page-body">
       <PageTabs tabs={[['week', '我的课表'], ['swap', '调代课申请记录'], ['school', '全校课表'], ['hours', '课时统计']]} value={tab} onChange={(id) => setParams({ tab: id })} />
@@ -132,11 +130,6 @@ export function TimetablePage() {
             title={mode === 'mine' ? '本周授课课表 · 第 17 教学周' : `${selectedClass?.name ?? ''} 完整周课表`}
             extra={<span className="xs muted">{mode === 'mine' ? '仅展示本人实际授课与带班课时，已叠加调代课' : '含全学科课程与对应任课教师'}</span>}
           >
-            <div className="tt-legend">
-              {legend.map((s) => <span key={s} className={`tt-chip ${SUBJECT_TONE[s] ?? ''}`}>{s}</span>)}
-              <span className="tt-chip today-chip">今日</span>
-              <span className="tt-chip now-chip">当前节次</span>
-            </div>
             <div className="tt-grid">
               <div className="tt-head">节次</div>
               {WEEKDAY_NAMES.map((name, i) => (
