@@ -21,6 +21,7 @@ export function ExamsPage() {
   const [examId, setExamId] = useState('E1')
   const [className, setClassName] = useState('高二(3)班')
   const [preview, setPreview] = useState<ScoreImportPreview | null>(null)
+  const [analysisOpen, setAnalysisOpen] = useState(false)
   const [history, setHistory] = useState<HistoryExamResult[]>([])
   const [year, setYear] = useState('2026-2027')
   const [term, setTerm] = useState('上学期')
@@ -136,26 +137,9 @@ export function ExamsPage() {
               </>
             )}
             <button className="btn btn-subtle btn-sm" onClick={exportScores}>导出成绩</button>
+            <button className="btn btn-primary btn-sm" onClick={() => setAnalysisOpen(true)}>成绩分析</button>
           </div>
-          <KpiRow items={[
-            { label: '语文均分', value: stats[0]?.average ?? 0 },
-            { label: '数学均分', value: stats[1]?.average ?? 0, tone: 'accent-c' },
-            { label: '英语均分', value: stats[2]?.average ?? 0 },
-            { label: '语文及格率', value: `${stats[0]?.passRate ?? 0}%`, tone: 'warm-c' },
-          ]} />
-          <Panel title="分科统计分析" extra={<span className="xs muted">缺考 / 缓考不计入均分，0 分计入均分；及格 90，优秀 120</span>}>
-            <div className="biz-scroll">
-              <table className="biz-table">
-                <thead><tr><th>学科</th><th>参考人数</th><th>平均分</th><th>最高分</th><th>最低分</th><th>及格率</th><th>优秀率</th></tr></thead>
-                <tbody>
-                  {stats.map((s) => (
-                    <tr key={s.subject}><td>{s.subject}</td><td>{s.attended}</td><td>{s.average}</td><td>{s.highest}</td><td>{s.lowest}</td><td>{s.passRate}%</td><td>{s.excellentRate}%</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
-          <Panel title="成绩录入与多维分析" extra={<span className="xs muted">缺考 / 缓考不显示为 0，0 分计入均分</span>}>
+          <Panel title={`${currentExam?.name ?? '当前考试'} · ${className} 学生成绩`} extra={<span className="xs muted">缺考 / 缓考不显示为 0，0 分计入均分</span>}>
             <div className="biz-scroll">
               <table className="biz-table">
                 <thead><tr><th>学生</th><th>班级</th><th>语文</th><th>数学</th><th>英语</th></tr></thead>
@@ -195,7 +179,7 @@ export function ExamsPage() {
                 </tbody>
               </table>
             </div>
-            <div className="xs muted">李想语文 0 分为有效成绩；数学缺考显示「缺考」而非 0。陈一诺数学缓考不计入均分。单条录入后统计分析会即时刷新。</div>
+            <div className="xs muted">李想语文 0 分为有效成绩；数学缺考显示「缺考」而非 0。陈一诺数学缓考不计入均分。</div>
           </Panel>
         </>
       )}
@@ -270,6 +254,37 @@ export function ExamsPage() {
             ))}
           </div>
         </Panel>
+      )}
+      {analysisOpen && (
+        <div className="drawer-mask open" onClick={() => setAnalysisOpen(false)}>
+          <div className="drawer-panel analysis-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="between">
+              <b>成绩分析</b>
+              <button className="btn btn-subtle btn-sm" onClick={() => setAnalysisOpen(false)}>关闭</button>
+            </div>
+            <div className="xs muted">{currentExam?.name ?? '当前考试'} · {className}</div>
+            <div className="analysis-kpis">
+              <KpiRow items={[
+                { label: '语文均分', value: stats[0]?.average ?? 0 },
+                { label: '数学均分', value: stats[1]?.average ?? 0, tone: 'accent-c' },
+                { label: '英语均分', value: stats[2]?.average ?? 0 },
+                { label: '语文及格率', value: `${stats[0]?.passRate ?? 0}%`, tone: 'warm-c' },
+              ]} />
+            </div>
+            <div className="xs muted">缺考 / 缓考不计入均分，0 分计入均分；及格 90，优秀 120</div>
+            <div className="biz-scroll">
+              <table className="biz-table">
+                <thead><tr><th>学科</th><th>参考人数</th><th>平均分</th><th>最高分</th><th>最低分</th><th>及格率</th><th>优秀率</th></tr></thead>
+                <tbody>
+                  {stats.map((s) => (
+                    <tr key={s.subject}><td>{s.subject}</td><td>{s.attended}</td><td>{s.average}</td><td>{s.highest}</td><td>{s.lowest}</td><td>{s.passRate}%</td><td>{s.excellentRate}%</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="xs muted">李想语文 0 分为有效成绩；数学缺考、陈一诺数学缓考不计入均分。</div>
+          </div>
+        </div>
       )}
       {preview && (
         <div className="modal-mask open" onClick={() => setPreview(null)}>

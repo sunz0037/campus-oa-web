@@ -104,6 +104,8 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 [data-theme="night"] .sub-dayi { border-left-color: #5EEAD4; background: color-mix(in srgb, #5EEAD4 12%, var(--glass-solid)); }
 [data-theme="night"] .sub-zixi { border-left-color: #A3ADC8; background: color-mix(in srgb, #A3ADC8 12%, var(--glass-solid)); }
 
+.analysis-drawer { max-width: 640px; }
+.analysis-kpis .biz-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .import-modal { width: min(720px, 100%); max-height: 80vh; overflow: auto; }
 .modal-mask.open .import-modal { margin-top: 0; }
 
