@@ -1,5 +1,11 @@
-import type { ModuleId, RoleCode, WidgetDef } from '../types'
+import type { ModuleId, RoleCode, Student, WidgetDef } from '../types'
 import { WIDGETS } from '../mocks/catalog'
+import { RELATED_CLASSES } from '../mocks/timetable'
+
+/** 演示账号周建国为高二年级主任，名录只开放该年级学生。 */
+export const GRADE_DIRECTOR_GRADE = '高二'
+
+const TEACHER_CLASS_IDS = new Set(RELATED_CLASSES.map((c) => c.id))
 
 export const ALL_ROLES: RoleCode[] = [
   'TEACHER',
@@ -81,6 +87,21 @@ export function canManageDorm(role: RoleCode): boolean {
 
 export function canEditScores(role: RoleCode): boolean {
   return role === 'TEACHER' || role === 'ACADEMIC_ADMIN' || role === 'SYS_ADMIN'
+}
+
+export function canSeeSchoolTimetable(role: RoleCode): boolean {
+  return role !== 'TEACHER' && role !== 'SUBJECT_LEAD'
+}
+
+/** 校园名录学生可见范围：教师看关联班级，年级主任看本年级，其余角色保持全校。 */
+export function canViewStudent(role: RoleCode, student: Pick<Student, 'classId' | 'grade'>): boolean {
+  if (role === 'TEACHER') return TEACHER_CLASS_IDS.has(student.classId)
+  if (role === 'GRADE_DIRECTOR') return student.grade === GRADE_DIRECTOR_GRADE
+  return true
+}
+
+export function studentsVisibleTo<T extends Pick<Student, 'classId' | 'grade'>>(role: RoleCode, students: T[]): T[] {
+  return students.filter((s) => canViewStudent(role, s))
 }
 
 export function pathToModule(pathname: string): ModuleId | null {

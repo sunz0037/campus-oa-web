@@ -278,7 +278,7 @@ function NoticesWidget({ size }: { size: WidgetSize }) {
       <Head icon="🔔" title="校务通知速览" right={<button className="xs accent-c b" onClick={() => nav('/notices')}>全部 ›</button>} />
       <div className="card-body">
         {size !== '1x2' && <div className="grid3"><div className="stat"><span className="v danger-c">{list.filter((n) => n.unread).length}</span><span className="k">未读</span></div><div className="stat"><span className="v">1</span><span className="k">置顶</span></div><div className="stat"><span className="v accent-c">12</span><span className="k">本月累计</span></div></div>}
-        {list.slice(0, 4).map((n) => <div key={n.id} className="li"><div className="li-main"><span className={`badge ${n.tag === '置顶' ? 'badge-warm' : 'badge-muted'}`}>{n.tag}</span><span className="ellipsis">{n.title}</span></div><span className="xs muted">{n.time}</span></div>)}
+        <div className="zebra-list">{list.slice(0, 4).map((n) => <div key={n.id} className="li"><div className="li-main"><span className={`badge ${n.tag === '置顶' ? 'badge-warm' : 'badge-muted'}`}>{n.tag}</span><span className="ellipsis">{n.title}</span></div><span className="xs muted">{n.time}</span></div>)}</div>
       </div>
     </>
   )
@@ -391,12 +391,14 @@ function FocusWidget() {
     <>
       <Head icon="🎯" title="重点关注学生" right={<span className="badge badge-warm mono">{list.length}</span>} />
       <div className="card-body">
+        <div className="zebra-list">
         {list.slice(0, 5).map((s) => (
           <div key={s.id} className="mini-row">
             <div className="li-main"><span className="avatar-s">{s.name[0]}</span><div><button className="link-stu" onClick={() => nav(`/students/${s.id}`)}>{s.name}</button><div className="xs muted">{s.className} · 出勤 {s.attendanceRate}%</div></div></div>
             <span className="badge badge-warm">请假 {s.leaveCount30d}</span>
           </div>
         ))}
+        </div>
       </div>
     </>
   )
@@ -445,7 +447,7 @@ function ExamsWidget() {
 
 function SwapWidget() {
   const nav = useNavigate()
-  return <><Head icon="🔁" title="调代课动态" right={<button className="xs accent-c b" onClick={() => nav('/timetable?tab=swap')}>台账 ›</button>} /><div className="card-body"><div className="mini-row"><span>周三第 4 节 · 代课</span><span className="badge badge-warm">待审批</span></div><div className="mini-row"><span>周三第 2 节调出</span><span className="badge badge-accent">已生效</span></div></div></>
+  return <><Head icon="🔁" title="调代课动态" right={<button className="xs accent-c b" onClick={() => nav('/timetable?tab=swap')}>台账 ›</button>} /><div className="card-body zebra-list"><div className="mini-row"><span>周三第 4 节 · 代课</span><span className="badge badge-warm">待审批</span></div><div className="mini-row"><span>周三第 2 节调出</span><span className="badge badge-accent">已生效</span></div></div></>
 }
 
 function CompareWidget() {
@@ -474,5 +476,5 @@ function TransferWidget({ size }: { size: WidgetSize }) {
 
 function AuditWidget() {
   const nav = useNavigate()
-  return <><Head icon="🛡️" title="审计与 30 分钟快照" right={<button className="xs accent-c b" onClick={() => nav('/system?tab=audit')}>控制台 ›</button>} /><div className="card-body"><div className="mini-row"><span className="badge badge-danger">admin_assist</span><span>赵启明协助排查假条路由</span></div><div className="mini-row"><span className="badge badge-warm">代办</span><span>陈志远代批李想请假</span></div><div className="mini-row"><span>林清欢解密李想家长手机号</span><span className="xs muted">08:42</span></div></div></>
+  return <><Head icon="🛡️" title="审计与 30 分钟快照" right={<button className="xs accent-c b" onClick={() => nav('/system?tab=audit')}>控制台 ›</button>} /><div className="card-body zebra-list"><div className="mini-row"><span className="badge badge-danger">管理员协助</span><span>赵启明协助排查假条路由</span></div><div className="mini-row"><span className="badge badge-warm">代办</span><span>陈志远代批李想请假</span></div><div className="mini-row"><span>林清欢解密李想家长手机号</span><span className="xs muted">08:42</span></div></div></>
 }

@@ -6,6 +6,7 @@ import { PRIMARY_NAV } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { AuditLog } from '../types'
+import { roleLabel } from '../utils/labels'
 
 const MATRIX: Record<string, string[]> = {
   workspace: ['查/配', '查/配', '查/配', '查/配', '查/配', '全权'],
@@ -54,8 +55,8 @@ export function SystemPage() {
               <tbody>
                 {logs.map((l) => (
                   <tr key={l.id} className={l.adminAssist ? 'assist-row' : ''}>
-                    <td>{l.time}</td><td>{l.operator}</td><td>{l.role}</td><td>{l.action}</td><td>{l.target}</td>
-                    <td>{l.adminAssist ? <span className="badge badge-danger">admin_assist</span> : null}{l.isProxy ? <span className="badge proxy-badge">代办</span> : null}{!l.adminAssist && !l.isProxy ? '—' : null}</td>
+                    <td>{l.time}</td><td>{l.operator}</td><td>{roleLabel(l.role)}</td><td>{l.action}</td><td>{l.target}</td>
+                    <td>{l.adminAssist ? <span className="badge badge-danger">管理员协助</span> : null}{l.isProxy ? <span className="badge proxy-badge">代办</span> : null}{!l.adminAssist && !l.isProxy ? '—' : null}</td>
                   </tr>
                 ))}
               </tbody>

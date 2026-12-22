@@ -2,36 +2,214 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageTabs, Panel } from '../components/ui/BizChrome'
 import { WEEK_GRID } from '../mocks/ops'
+import { DEMO_PERIOD, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEKDAY_NAMES, findSlot } from '../mocks/timetable'
+import { canSeeSchoolTimetable } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
-import type { SwapRecord } from '../types'
+import type { RelatedClass, SwapRecord, TimetableSlot } from '../types'
+import { WEEKDAY_LABEL } from '../utils/labels'
+
+type GridMode = 'mine' | 'class'
+
+interface SwapDraft {
+  type: 'SWAP' | 'SUBSTITUTE'
+  weekday: number
+  period: number
+  className: string
+  subject: string
+  room: string
+  targetWeekday: number
+  targetPeriod: number
+  substituteTeacher: string
+  reason: string
+}
+
+function swapBadge(slot: TimetableSlot | undefined, swaps: SwapRecord[]): SwapRecord | undefined {
+  if (!slot) return undefined
+  return swaps.find((s) =>
+    (s.weekday === slot.weekday && s.period === slot.period && (s.className === slot.className || s.subject === slot.subject))
+    || (s.targetWeekday === slot.weekday && s.targetPeriod === slot.period),
+  )
+}
+
+function badgeText(rec: SwapRecord): string {
+  if (rec.status === '已生效') return rec.type === 'SWAP' ? '已调课' : '已代课'
+  if (rec.status === '已退回') return '已退回'
+  return '审批中'
+}
 
 export function TimetablePage() {
   const app = useApp()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') || 'week'
+  const requestedTab = params.get('tab') || 'week'
+  const canSeeSchool = canSeeSchoolTimetable(app.role)
+  const tab = requestedTab === 'school' && !canSeeSchool ? 'week' : requestedTab
   const [swaps, setSwaps] = useState<SwapRecord[]>([])
-  useEffect(() => { void localApi.listSwaps().then(setSwaps) }, [])
+  const [mine, setMine] = useState<TimetableSlot[]>([])
+  const [classes, setClasses] = useState<RelatedClass[]>([])
+  const [classId, setClassId] = useState('C23')
+  const [classSlots, setClassSlots] = useState<TimetableSlot[]>([])
+  const [mode, setMode] = useState<GridMode>('mine')
+  const [detail, setDetail] = useState<{ slot: TimetableSlot; swap?: SwapRecord } | null>(null)
+  const [draft, setDraft] = useState<SwapDraft | null>(null)
+
+  const reload = () => {
+    void localApi.listSwaps().then(setSwaps)
+    void localApi.listTeacherWeek().then(setMine)
+    void localApi.listRelatedClasses().then(setClasses)
+    void localApi.getClassTimetable(classId).then(setClassSlots)
+  }
+  useEffect(() => { reload() }, [classId])
+  useEffect(() => {
+    if (requestedTab === 'school' && !canSeeSchool) setParams({ tab: 'week' }, { replace: true })
+  }, [requestedTab, canSeeSchool, setParams])
+
+  const slots = mode === 'mine' ? mine : classSlots
+  const selectedClass = classes.find((c) => c.id === classId)
+
+  const openApply = (slot: TimetableSlot) => {
+    setDraft({
+      type: 'SWAP',
+      weekday: slot.weekday,
+      period: slot.period,
+      className: slot.className,
+      subject: slot.subject,
+      room: slot.room,
+      targetWeekday: slot.weekday === 5 ? 4 : slot.weekday + 1,
+      targetPeriod: slot.period,
+      substituteTeacher: '陈志远',
+      reason: '',
+    })
+  }
+
+  const submitDraft = () => {
+    if (!draft) return
+    const summary = draft.type === 'SWAP'
+      ? `${WEEKDAY_LABEL[draft.weekday]}第 ${draft.period} 节${draft.subject} → ${WEEKDAY_LABEL[draft.targetWeekday]}第 ${draft.targetPeriod} 节`
+      : `${WEEKDAY_LABEL[draft.weekday]}第 ${draft.period} 节 ${draft.className} ${draft.subject} · ${draft.substituteTeacher}代课`
+    void localApi.createSwap({
+      type: draft.type,
+      summary,
+      applicant: app.role === 'TEACHER' ? '林清欢' : '当前用户',
+      weekday: draft.weekday,
+      period: draft.period,
+      className: draft.className,
+      subject: draft.subject,
+      room: draft.room,
+      originalText: `${WEEKDAY_LABEL[draft.weekday]}第 ${draft.period} 节 · ${draft.subject} · ${draft.className} · ${draft.room}`,
+      newText: draft.type === 'SWAP'
+        ? `${WEEKDAY_LABEL[draft.targetWeekday]}第 ${draft.targetPeriod} 节 · ${draft.subject} · ${draft.className}`
+        : `${WEEKDAY_LABEL[draft.weekday]}第 ${draft.period} 节 · ${draft.subject} · ${draft.substituteTeacher}代课`,
+      substituteTeacher: draft.type === 'SUBSTITUTE' ? draft.substituteTeacher : undefined,
+      targetWeekday: draft.type === 'SWAP' ? draft.targetWeekday : undefined,
+      targetPeriod: draft.type === 'SWAP' ? draft.targetPeriod : undefined,
+    }).then((list) => {
+      setSwaps(list)
+      setDraft(null)
+      app.toast('调代课申请已提交，课表已标记审批中')
+      setParams({ tab: 'swap' })
+      void localApi.listTeacherWeek().then(setMine)
+    })
+  }
 
   return (
     <div className="page-body">
-      <PageTabs tabs={[['week', '我的课表'], ['school', '全校课表'], ['swap', '调代课申请与台账'], ['hours', '课时统计']]} value={tab} onChange={(id) => setParams({ tab: id })} />
-      {(tab === 'week' || tab === 'school') && (
-        <Panel title={tab === 'week' ? '本周课表 · 第 17 教学周' : '全校课表总览'} extra={<span className="xs muted">已叠加调代课与调休</span>}>
+      <PageTabs
+        tabs={[
+          ['week', '我的课表'],
+          ['swap', '调代课申请记录'],
+          ...(canSeeSchool ? [['school', '全校课表'] as [string, string]] : []),
+          ['hours', '课时统计'],
+        ]}
+        value={tab}
+        onChange={(id) => setParams({ tab: id })}
+      />
+      {tab === 'week' && (
+        <>
+          <div className="between wrap-gap">
+            <div className="seg-switch">
+              <button className={`chip-btn ${mode === 'mine' ? 'active' : ''}`} onClick={() => setMode('mine')}>我的授课课表</button>
+              <button className={`chip-btn ${mode === 'class' ? 'active' : ''}`} onClick={() => setMode('class')}>关联班级课表</button>
+            </div>
+            {mode === 'class' && (
+              <div className="row wrap-gap">
+                {classes.map((c) => (
+                  <button key={c.id} className={`chip-btn ${classId === c.id ? 'active' : ''}`} onClick={() => setClassId(c.id)}>
+                    {c.name} · {c.relation === 'homeroom' ? '班主任管理班级' : '任课班级'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <Panel
+            title={mode === 'mine' ? '本周授课课表 · 第 17 教学周' : `${selectedClass?.name ?? ''} 完整周课表`}
+            extra={<span className="xs muted">{mode === 'mine' ? '仅展示本人实际授课与带班课时，已叠加调代课' : '含全学科课程与对应任课教师'}</span>}
+          >
+            <div className="tt-grid">
+              <div className="tt-head">节次</div>
+              {WEEKDAY_NAMES.map((name, i) => (
+                <div key={name} className={`tt-head ${i + 1 === DEMO_WEEKDAY ? 'today' : ''}`}>{name}{i + 1 === DEMO_WEEKDAY ? ' · 今日' : ''}</div>
+              ))}
+              {PERIODS_META.map((meta) => (
+                <div key={meta.period} className="tt-row">
+                  <div className={`tt-period ${meta.period === DEMO_PERIOD ? 'now' : ''}`}>
+                    <b>第 {meta.period} 节</b>
+                    <span className="xs muted">{meta.start}–{meta.end}</span>
+                  </div>
+                  {WEEKDAY_NAMES.map((_, i) => {
+                    const weekday = i + 1
+                    const slot = findSlot(slots, weekday, meta.period)
+                    const rec = swapBadge(slot, swaps)
+                    const isToday = weekday === DEMO_WEEKDAY
+                    const isNow = isToday && meta.period === DEMO_PERIOD
+                    if (!slot) {
+                      return <div key={weekday} className={`tt-card empty ${isToday ? 'today' : ''}`}><span className="xs muted">{mode === 'mine' ? '无授课' : '空堂'}</span></div>
+                    }
+                    return (
+                      <button
+                        key={weekday}
+                        className={`tt-card ${SUBJECT_TONE[slot.subject] ?? ''} ${isToday ? 'today' : ''} ${isNow ? 'now' : ''} ${rec ? 'swapped' : ''}`}
+                        onClick={() => setDetail({ slot, swap: rec })}
+                      >
+                        <div className="tt-card-title">
+                          <b>{slot.subject}</b>
+                          {rec && <span className={`badge ${rec.status === '已生效' ? 'badge-accent' : 'badge-warm'}`}>{badgeText(rec)}</span>}
+                        </div>
+                        <span className="sm">{slot.className}</span>
+                        <span className="xs muted">{slot.room}{mode === 'class' ? ` · ${slot.teacher}` : ''}</span>
+                        {rec && <span className="xs tt-swap-hint ellipsis">{rec.newText}</span>}
+                        {mode === 'mine' && slot.kind === 'teach' && (
+                          <span className="xs accent-c" onClick={(e) => { e.stopPropagation(); openApply(slot) }}>申请调代课</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </>
+      )}
+      {tab === 'school' && (
+        <Panel title="全校课表总览" extra={<span className="xs muted">已叠加调代课与调休</span>}>
           <div className="week-grid">
             <div className="week-cell head">节次</div>
             {WEEK_GRID.map((d) => <div key={d.weekday} className="week-cell head">{d.weekday}</div>)}
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} style={{ display: 'contents' }}>
                 <div className="week-cell head">第 {i + 1} 节</div>
-                {WEEK_GRID.map((d) => <div key={d.weekday + i} className="week-cell">{tab === 'school' ? `${d.slots[i]} · 巡课` : d.slots[i]}</div>)}
+                {WEEK_GRID.map((d) => <div key={d.weekday + i} className="week-cell">{`${d.slots[i]} · 巡课`}</div>)}
               </div>
             ))}
           </div>
         </Panel>
       )}
       {tab === 'swap' && (
-        <Panel title="调代课台账" extra={(app.role === 'TEACHER' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SYS_ADMIN') ? <button className="btn btn-primary btn-sm" disabled={app.archived} onClick={() => app.toast('已发起调代课申请（本地模拟）')}>发起申请</button> : undefined}>
+        <Panel title="调代课申请记录" extra={(app.role === 'TEACHER' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SYS_ADMIN') ? <button className="btn btn-primary btn-sm" disabled={app.archived} onClick={() => {
+          const first = mine.find((s) => s.kind === 'teach')
+          if (first) openApply(first)
+          else app.toast('请先在我的课表中选择授课节次')
+        }}>发起申请</button> : undefined}>
           <div className="biz-scroll">
             <table className="biz-table">
               <thead><tr><th>类型</th><th>摘要</th><th>申请人</th><th>日期</th><th>状态</th><th>操作</th></tr></thead>
@@ -42,8 +220,12 @@ export function TimetablePage() {
                     <td>{s.summary}</td>
                     <td>{s.applicant}</td>
                     <td>{s.date}</td>
-                    <td>{s.status}</td>
-                    <td>
+                    <td><span className={`badge ${s.status === '已生效' ? 'badge-accent' : s.status === '已退回' ? 'badge-danger' : 'badge-warm'}`}>{s.status}</span></td>
+                    <td className="row">
+                      <button className="btn btn-subtle btn-sm" onClick={() => {
+                        const slot = findSlot(mine, s.weekday, s.period) ?? { weekday: s.weekday, period: s.period, time: '', subject: s.subject, className: s.className, room: s.room, teacher: s.applicant }
+                        setDetail({ slot, swap: s })
+                      }}>详情</button>
                       {(app.role === 'SUBJECT_LEAD' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SYS_ADMIN') && s.status !== '已生效' && (
                         <button className="btn btn-primary btn-sm" disabled={app.archived} onClick={() => void localApi.confirmSwap(s.id, '已生效').then(setSwaps).then(() => app.toast('已审批生效'))}>审批通过</button>
                       )}
@@ -74,6 +256,61 @@ export function TimetablePage() {
             </table>
           </div>
         </Panel>
+      )}
+      {detail && (
+        <div className="drawer-mask open" onClick={() => setDetail(null)}>
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="between"><b>节次详情</b><button className="btn btn-subtle btn-sm" onClick={() => setDetail(null)}>关闭</button></div>
+            <div className="facts">
+              <div className="fact"><span className="k">时间</span><span className="v">{WEEKDAY_LABEL[detail.slot.weekday]} 第 {detail.slot.period} 节 {detail.slot.time}–{detail.slot.endTime}</span></div>
+              <div className="fact"><span className="k">课程</span><span className="v">{detail.slot.subject}</span></div>
+              <div className="fact"><span className="k">班级</span><span className="v">{detail.slot.className}</span></div>
+              <div className="fact"><span className="k">教室</span><span className="v">{detail.slot.room}</span></div>
+              <div className="fact"><span className="k">教师</span><span className="v">{detail.slot.teacher}</span></div>
+            </div>
+            {detail.swap && (
+              <div className="tile">
+                <div className="b">{badgeText(detail.swap)} · {detail.swap.status}</div>
+                <div className="xs muted" style={{ marginTop: 6 }}>{detail.swap.originalText} → {detail.swap.newText}</div>
+                {detail.swap.substituteTeacher && <div className="xs">代课教师：{detail.swap.substituteTeacher}</div>}
+              </div>
+            )}
+            {mode === 'mine' && detail.slot.kind === 'teach' && (
+              <button className="btn btn-primary" disabled={app.archived} onClick={() => { openApply(detail.slot); setDetail(null) }}>基于本节发起调代课</button>
+            )}
+          </div>
+        </div>
+      )}
+      {draft && (
+        <div className="modal-mask open" onClick={() => setDraft(null)}>
+          <div className="glass biz-panel import-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="between"><b>发起调代课申请</b><button className="btn btn-subtle btn-sm" onClick={() => setDraft(null)}>关闭</button></div>
+            <div className="seg-switch">
+              <button className={`chip-btn ${draft.type === 'SWAP' ? 'active' : ''}`} onClick={() => setDraft({ ...draft, type: 'SWAP' })}>调课</button>
+              <button className={`chip-btn ${draft.type === 'SUBSTITUTE' ? 'active' : ''}`} onClick={() => setDraft({ ...draft, type: 'SUBSTITUTE' })}>代课</button>
+            </div>
+            <div className="facts">
+              <div className="fact"><span className="k">原节次</span><span className="v">{WEEKDAY_LABEL[draft.weekday]} 第 {draft.period} 节</span></div>
+              <div className="fact"><span className="k">课程</span><span className="v">{draft.subject}</span></div>
+              <div className="fact"><span className="k">班级</span><span className="v">{draft.className}</span></div>
+              <div className="fact"><span className="k">教室</span><span className="v">{draft.room}</span></div>
+            </div>
+            {draft.type === 'SWAP' ? (
+              <div className="row">
+                <select className="field" value={draft.targetWeekday} onChange={(e) => setDraft({ ...draft, targetWeekday: Number(e.target.value) })}>
+                  {WEEKDAY_NAMES.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+                </select>
+                <select className="field" value={draft.targetPeriod} onChange={(e) => setDraft({ ...draft, targetPeriod: Number(e.target.value) })}>
+                  {PERIODS_META.map((p) => <option key={p.period} value={p.period}>第 {p.period} 节</option>)}
+                </select>
+              </div>
+            ) : (
+              <input className="field" value={draft.substituteTeacher} onChange={(e) => setDraft({ ...draft, substituteTeacher: e.target.value })} placeholder="代课教师" />
+            )}
+            <textarea className="field" value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} placeholder="申请说明（选填）" />
+            <button className="btn btn-primary" disabled={app.archived} onClick={submitDraft}>提交申请</button>
+          </div>
+        </div>
       )}
     </div>
   )

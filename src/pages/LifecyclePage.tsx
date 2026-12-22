@@ -6,6 +6,7 @@ import { canFinalApproveEnrollment, canInitiateEnrollment } from '../permissions
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { EnrollmentChange } from '../types'
+import { APPROVAL_STATUS_LABEL, CHANGE_TYPE_LABEL } from '../utils/labels'
 
 export function LifecyclePage() {
   const app = useApp()
@@ -58,9 +59,9 @@ export function LifecyclePage() {
                 {changes.map((c) => (
                   <tr key={c.id}>
                     <td>{c.studentName} · {c.className}</td>
-                    <td>{c.changeType}</td>
+                    <td>{CHANGE_TYPE_LABEL[c.changeType]}</td>
                     <td>{c.effectiveDate}</td>
-                    <td><span className="badge badge-warm">{c.approvalStatus}</span>{c.finalApprover ? ` · ${c.finalApprover}` : ''}</td>
+                    <td><span className="badge badge-warm">{APPROVAL_STATUS_LABEL[c.approvalStatus]}</span>{c.finalApprover ? ` · ${c.finalApprover}` : ''}</td>
                     <td>{c.mobileHint}</td>
                     <td>
                       {canFinalApproveEnrollment(app.role) && c.approvalStatus === 'PENDING_FINAL' && (

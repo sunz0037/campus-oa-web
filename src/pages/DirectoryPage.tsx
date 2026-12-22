@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { KpiRow, ModeBadge, PageTabs, Panel } from '../components/ui/BizChrome'
-import { canManageDorm } from '../permissions/rbac'
+import { canManageDorm, canViewStudent, studentsVisibleTo } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { Classroom, Dorm, StaffMember, Student } from '../types'
+import { ENROLL_STATUS_LABEL, roleLabel } from '../utils/labels'
 
 export function DirectoryPage() {
   const app = useApp()
@@ -27,19 +28,34 @@ export function DirectoryPage() {
     })
   }, [])
 
+  const visibleStudents = useMemo(() => studentsVisibleTo(app.role, students), [app.role, students])
+  const gradeOptions = useMemo(() => [...new Set(visibleStudents.map((s) => s.grade))], [visibleStudents])
+  const classOptions = useMemo(() => {
+    const pool = grade === '全部' ? visibleStudents : visibleStudents.filter((s) => s.grade === grade)
+    return [...new Set(pool.map((s) => s.className))]
+  }, [visibleStudents, grade])
+
+  useEffect(() => {
+    if (grade !== '全部' && !gradeOptions.includes(grade)) setGrade('全部')
+  }, [grade, gradeOptions])
+
+  useEffect(() => {
+    if (cls !== '全部' && !classOptions.includes(cls)) setCls('全部')
+  }, [cls, classOptions])
+
   const boarding = app.settings.boardingEnabled
   const tabs: [string, string][] = [['students', '学生与联系人']]
   if (boarding) tabs.push(['dorms', '宿舍管理'])
   tabs.push(['staff', '教职工名录'], ['rooms', '教室资源'])
   const activeTab = !boarding && tab === 'dorms' ? 'students' : tab
 
-  const filtered = useMemo(() => students.filter((s) => {
+  const filtered = useMemo(() => visibleStudents.filter((s) => {
     if (grade !== '全部' && s.grade !== grade) return false
     if (cls !== '全部' && s.className !== cls) return false
     if (boarding && mode !== '全部' && s.mode !== mode) return false
     if (q && !s.name.includes(q) && !s.studentNo.includes(q)) return false
     return true
-  }), [students, grade, cls, mode, q, boarding])
+  }), [visibleStudents, grade, cls, mode, q, boarding])
 
   const dormName = (id: string | null) => {
     const d = dorms.find((x) => x.id === id)
@@ -47,6 +63,8 @@ export function DirectoryPage() {
   }
   const selected = dorms.find((d) => d.id === dormId) ?? dorms[0]
   const occupants = students.filter((s) => s.dormId === selected?.id)
+  const visibleOccupants = occupants.filter((s) => canViewStudent(app.role, s))
+  const occupiedCount = (id: string) => students.filter((s) => s.dormId === id).length
 
   return (
     <div className="page-body">
@@ -63,20 +81,26 @@ export function DirectoryPage() {
       {activeTab === 'students' && (
         <>
           <KpiRow items={boarding ? [
-            { label: '在册学生', value: students.length },
-            { label: '寄宿学生', value: students.filter((s) => s.mode === '寄宿').length, tone: 'accent-c' },
-            { label: '走读学生', value: students.filter((s) => s.mode === '走读').length },
+            { label: '在册学生', value: visibleStudents.length },
+            { label: '寄宿学生', value: visibleStudents.filter((s) => s.mode === '寄宿').length, tone: 'accent-c' },
+            { label: '走读学生', value: visibleStudents.filter((s) => s.mode === '走读').length },
             { label: '宿舍数', value: dorms.length },
           ] : [
-            { label: '在册学生', value: students.length },
-            { label: '走读学生', value: students.length },
+            { label: '在册学生', value: visibleStudents.length },
+            { label: '走读学生', value: visibleStudents.length },
             { label: '本校住宿', value: '不涉及寄宿' },
             { label: '宿舍数据', value: '不要求' },
           ]} />
           <Panel title="学生名录" extra={
             <div className="biz-filters">
-              <select className="field" value={grade} onChange={(e) => setGrade(e.target.value)}><option>全部</option><option>高一</option><option>高二</option><option>高三</option></select>
-              <select className="field" value={cls} onChange={(e) => setCls(e.target.value)}><option>全部</option>{[...new Set(students.map((s) => s.className))].map((c) => <option key={c}>{c}</option>)}</select>
+              <select className="field" value={grade} onChange={(e) => { setGrade(e.target.value); setCls('全部') }}>
+                <option>全部</option>
+                {gradeOptions.map((g) => <option key={g}>{g}</option>)}
+              </select>
+              <select className="field" value={cls} onChange={(e) => setCls(e.target.value)}>
+                <option>全部</option>
+                {classOptions.map((c) => <option key={c}>{c}</option>)}
+              </select>
               {boarding && <select className="field" value={mode} onChange={(e) => setMode(e.target.value)}><option>全部</option><option>寄宿</option><option>走读</option></select>}
               <input className="field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="姓名 / 学号" />
             </div>
@@ -93,7 +117,7 @@ export function DirectoryPage() {
                       <td>{s.gender}</td>
                       {boarding && <td><ModeBadge mode={s.mode} /></td>}
                       {boarding && <td>{s.dormId ? <button className="link-stu accent-c" onClick={() => { setDormId(s.dormId!); setParams({ tab: 'dorms' }) }}>{dormName(s.dormId)}</button> : <span className="muted">—</span>}</td>}
-                      <td><span className="badge badge-accent">{s.status === 'ENROLLED' ? '在读' : s.status === 'SUSPENDED' ? '休学' : '转出'}</span></td>
+                      <td><span className="badge badge-accent">{ENROLL_STATUS_LABEL[s.status] ?? s.status}</span></td>
                       <td><button className="btn btn-subtle btn-sm" onClick={() => nav(`/students/${s.id}`)}>查看档案</button></td>
                     </tr>
                   ))}
@@ -120,7 +144,7 @@ export function DirectoryPage() {
                   <thead><tr><th>楼栋</th><th>宿舍号</th><th>类型</th><th>可容纳</th><th>已入住</th><th>空余</th><th>入住情况</th></tr></thead>
                   <tbody>
                     {dorms.map((d) => {
-                      const n = students.filter((s) => s.dormId === d.id).length
+                      const n = occupiedCount(d.id)
                       return (
                         <tr key={d.id} className={d.id === selected.id ? 'sel' : ''} style={{ cursor: 'pointer' }} onClick={() => setDormId(d.id)}>
                           <td className="b">{d.building}</td>
@@ -146,11 +170,16 @@ export function DirectoryPage() {
               </div>
               <div className="lbl">床位示意</div>
               <div className="bed">
-                {occupants.map((s) => <div key={s.id} className="bed-slot"><span className="xs muted">已入住</span><button className="link-stu" onClick={() => nav(`/students/${s.id}`)}>{s.name}</button><span className="xs muted">{s.className}</span></div>)}
-                {Array.from({ length: Math.max(0, selected.cap - occupants.length) }).map((_, i) => <div key={i} className="bed-slot empty"><span className="xs">空余</span></div>)}
+                {occupants.map((s) => canViewStudent(app.role, s) ? (
+                  <div key={s.id} className="bed-slot"><span className="xs muted">已入住</span><button className="link-stu" onClick={() => nav(`/students/${s.id}`)}>{s.name}</button><span className="xs muted">{s.className}</span></div>
+                ) : (
+                  <div key={s.id} className="bed-slot"><span className="xs muted">已入住</span><span className="xs muted">范围外学生</span></div>
+                ))}
+                {Array.from({ length: Math.max(0, selected.cap - occupants.length) }).map((_, i) => <div key={`empty-${i}`} className="bed-slot empty"><span className="xs">空余</span></div>)}
               </div>
               <div className="lbl">已入住学生信息</div>
-              {occupants.map((s) => (
+              <div className="zebra-list">
+              {visibleOccupants.map((s) => (
                 <div key={s.id} className="occ-card">
                   <span className="avatar-s">{s.name[0]}</span>
                   <div style={{ flex: 1 }}><button className="link-stu" onClick={() => nav(`/students/${s.id}`)}>{s.name}</button><div className="xs muted">{s.className} · {s.gender}</div></div>
@@ -158,6 +187,8 @@ export function DirectoryPage() {
                   <button className="btn btn-subtle btn-sm" onClick={() => nav(`/students/${s.id}`)}>学生档案</button>
                 </div>
               ))}
+              </div>
+              {visibleOccupants.length === 0 && <div className="xs muted">当前权限范围内没有可展示的入住学生</div>}
             </Panel>
           </div>
         </>
@@ -168,7 +199,7 @@ export function DirectoryPage() {
           <div className="biz-scroll">
             <table className="biz-table">
               <thead><tr><th>姓名</th><th>职务</th><th>部门</th><th>手机</th><th>角色</th></tr></thead>
-              <tbody>{staff.map((t) => <tr key={t.id}><td className="b">{t.name}</td><td>{t.title}</td><td>{t.dept}</td><td className="mono">{t.phoneMasked}</td><td>{t.roles.join(' / ')}</td></tr>)}</tbody>
+              <tbody>{staff.map((t) => <tr key={t.id}><td className="b">{t.name}</td><td>{t.title}</td><td>{t.dept}</td><td className="mono">{t.phoneMasked}</td><td>{t.roles.map((r) => roleLabel(r)).join(' / ')}</td></tr>)}</tbody>
             </table>
           </div>
         </Panel>

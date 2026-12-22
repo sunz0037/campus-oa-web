@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ModeBadge } from '../components/ui/BizChrome'
-import { canDecrypt } from '../permissions/rbac'
+import { canDecrypt, canViewStudent } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { Dorm, EnrollmentChange, LeaveRecord, Student } from '../types'
+import { APPROVAL_STATUS_LABEL, CHANGE_TYPE_LABEL, leaveStatusLabel } from '../utils/labels'
 
 export function StudentProfilePage() {
   const { id = '' } = useParams()
@@ -17,18 +18,33 @@ export function StudentProfilePage() {
   const [changes, setChanges] = useState<EnrollmentChange[]>([])
   const [plainPhone, setPlainPhone] = useState('')
   const [plainId, setPlainId] = useState('')
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
+    setLoaded(false)
+    setPlainPhone('')
+    setPlainId('')
     void Promise.all([localApi.getStudent(id), localApi.listDorms(), localApi.listStudents(), localApi.listLeaves(), localApi.listChanges()]).then(([s, d, all, lv, ch]) => {
       setStu(s)
       setDorms(d)
-      setMates(all.filter((x) => s?.dormId && x.dormId === s.dormId))
+      setMates(all.filter((x) => s?.dormId && x.dormId === s.dormId && canViewStudent(app.role, x)))
       setLeaves(lv.filter((x) => x.studentId === id))
       setChanges(ch.filter((x) => x.studentId === id))
+      setLoaded(true)
     })
-  }, [id])
+  }, [id, app.role])
 
+  if (!loaded) return <div className="glass biz-panel">正在载入学生档案…</div>
   if (!stu) return <div className="glass biz-panel">未找到该学生档案</div>
+  if (!canViewStudent(app.role, stu)) {
+    return (
+      <div className="glass biz-panel">
+        <div className="b">无权查看该学生档案</div>
+        <div className="xs muted" style={{ marginTop: 8 }}>当前角色仅可查看权限范围内的学生信息。</div>
+        <button className="btn btn-subtle btn-sm" style={{ marginTop: 12 }} onClick={() => nav('/directory')}>返回名录</button>
+      </div>
+    )
+  }
   const dorm = dorms.find((d) => d.id === stu.dormId)
   const boarding = app.settings.boardingEnabled
   const decryptOk = canDecrypt(app.role, stu.status === 'ENROLLED')
@@ -106,17 +122,21 @@ export function StudentProfilePage() {
             <div className="stat"><span className="v">{stu.leaveCount30d}</span><span className="k">近30天请假</span></div>
             <div className="stat"><span className="v">{leaves.length}</span><span className="k">本学期假条</span></div>
           </div>
+          <div className="zebra-list">
           {leaves.map((l) => (
-            <div key={l.id} className="mini-row"><span>{l.studentName} · {l.type === 'SICK' ? '病假' : '事假'} · {l.startDate}</span><span className="badge badge-muted">{l.status}</span></div>
+            <div key={l.id} className="mini-row"><span>{l.studentName} · {l.type === 'SICK' ? '病假' : '事假'} · {l.startDate}</span><span className="badge badge-muted">{leaveStatusLabel(l.status, l.returned)}</span></div>
           ))}
+          </div>
           {leaves.length === 0 && <div className="xs muted">暂无请假记录</div>}
           <div className="b" style={{ marginTop: 8 }}>成绩与成长报告</div>
           <div className="xs muted">成绩以百分位区间呈现，缺考/缓考不显示为 0 分。</div>
           <Link className="btn btn-primary btn-sm" to={`/reports/${stu.id}`} style={{ alignSelf: 'flex-start' }}>预览学期成长报告</Link>
           <div className="b" style={{ marginTop: 8 }}>学籍异动历史</div>
+          <div className="zebra-list">
           {changes.map((c) => (
-            <div key={c.id} className="mini-row"><span>{c.changeType} · {c.effectiveDate}</span><span className="badge badge-warm">{c.approvalStatus}</span></div>
+            <div key={c.id} className="mini-row"><span>{CHANGE_TYPE_LABEL[c.changeType]} · {c.effectiveDate}</span><span className="badge badge-warm">{APPROVAL_STATUS_LABEL[c.approvalStatus]}</span></div>
           ))}
+          </div>
           {changes.length === 0 && <div className="xs muted">暂无异动流水</div>}
         </div>
       </div>

@@ -1,20 +1,32 @@
 import { DEFAULT_LAYOUTS, ROLES, WIDGET_MAP, WIDGETS } from '../mocks/catalog'
+import { buildAttendanceDay, buildMonthDays } from '../mocks/attendanceMonth'
+import { HISTORY_RESULTS } from '../mocks/historyScores'
 import { AUDIT_LOGS, ATTENDANCE_TODAY, DOCS, ENROLL_CHANGES, EXAMS, LEAVES, NOTES, NOTICES, REPORTS, SCORE_ROWS, SHARE_CARDS, SWAPS, TODOS } from '../mocks/ops'
 import { CLASSROOMS, DORMS, STAFF, STUDENTS } from '../mocks/school'
+import { SUBJECT_LEAD_EXAMS, SUBJECT_LEAD_PROGRESS, SUBJECT_LEAD_ROSTERS } from '../mocks/subjectLead'
+import { CLASS_TIMETABLES, DEMO_TODAY, RELATED_CLASSES, TEACHER_WEEK } from '../mocks/timetable'
+import { parseCsv } from '../utils/csv'
+import { FULL_SCORE, SCORE_SUBJECTS } from '../utils/scores'
 import { canSeeWidget, isLockedWidget, visibleWidgets } from '../permissions/rbac'
 import type {
   AttendanceDay,
+  AttendanceMonthDay,
   AuditLog,
   EnrollmentChange,
   ExportJob,
+  HistoryExamResult,
   LayoutItem,
+  RelatedClass,
   RoleCode,
   SchoolSettings,
+  ScoreImportPreview,
   ScoreRow,
   ShareCard,
   StickyNote,
   Student,
+  SwapRecord,
   ThemeName,
+  TimetableSlot,
   TodoItem,
   WidgetSize,
 } from '../types'
@@ -40,9 +52,14 @@ const memory = {
   docs: clone(DOCS),
   leaves: clone(LEAVES),
   attendance: clone(ATTENDANCE_TODAY),
+  attendanceByDate: { [DEMO_TODAY]: clone(ATTENDANCE_TODAY) } as Record<string, AttendanceDay>,
+  submittedDates: new Set<string>(),
   swaps: clone(SWAPS),
+  teacherWeek: clone(TEACHER_WEEK),
+  classTimetables: clone(CLASS_TIMETABLES),
   exams: clone(EXAMS),
   scores: clone(SCORE_ROWS),
+  history: clone(HISTORY_RESULTS),
   changes: clone(ENROLL_CHANGES),
   audits: clone(AUDIT_LOGS),
   shares: clone(SHARE_CARDS),
@@ -278,8 +295,32 @@ export const localApi = {
     return delay(clone(memory.leaves))
   },
 
-  getAttendance() {
-    return delay(clone(memory.attendance))
+  rejectLeave(id: string, role: RoleCode) {
+    const leave = memory.leaves.find((l) => l.id === id)
+    if (leave) leave.status = 'REJECTED'
+    pushAudit({
+      operator: ROLES[role].name,
+      role,
+      action: '请假驳回',
+      target: leave?.docNo ?? id,
+      isProxy: false,
+      adminAssist: role === 'SYS_ADMIN',
+      detail: '审批驳回',
+    })
+    return delay(clone(memory.leaves))
+  },
+
+  getAttendance(date = DEMO_TODAY) {
+    if (!memory.attendanceByDate[date]) {
+      memory.attendanceByDate[date] = buildAttendanceDay(date)
+    }
+    const day = memory.attendanceByDate[date]
+    if (date === DEMO_TODAY) memory.attendance = day
+    return delay(clone(day))
+  },
+
+  getAttendanceMonth(year: number, month: number): Promise<AttendanceMonthDay[]> {
+    return delay(buildMonthDays(year, month, memory.submittedDates))
   },
 
   submitAttendance(role: RoleCode, actual: number, absences: AttendanceDay['absences']) {
@@ -291,6 +332,8 @@ export const localApi = {
     memory.attendance.absences = absences
     memory.attendance.status = 'SUBMITTED'
     memory.attendance.isProxy = role === 'TEACHER' && ROLES[role].name !== '林清欢'
+    memory.attendanceByDate[memory.attendance.date] = clone(memory.attendance)
+    memory.submittedDates.add(memory.attendance.date)
     pushAudit({
       operator: ROLES[role].name,
       role,
@@ -313,6 +356,35 @@ export const localApi = {
     return delay(clone(memory.swaps))
   },
 
+  createSwap(payload: Omit<SwapRecord, 'id' | 'status' | 'date'> & { status?: SwapRecord['status'] }) {
+    const row: SwapRecord = {
+      ...payload,
+      id: `SW${Date.now()}`,
+      status: payload.status ?? '待审批',
+      date: '今天',
+    }
+    memory.swaps.unshift(row)
+    const mark = (list: TimetableSlot[], weekday: number, period: number, text: string) => {
+      const slot = list.find((s) => s.weekday === weekday && s.period === period)
+      if (slot) slot.swap = text
+    }
+    mark(memory.teacherWeek, row.weekday, row.period, row.type === 'SWAP' ? '审批中' : '审批中')
+    if (row.targetWeekday && row.targetPeriod) mark(memory.teacherWeek, row.targetWeekday, row.targetPeriod, '审批中')
+    return delay(clone(memory.swaps))
+  },
+
+  listTeacherWeek() {
+    return delay(clone(memory.teacherWeek))
+  },
+
+  listRelatedClasses(): Promise<RelatedClass[]> {
+    return delay(clone(RELATED_CLASSES))
+  },
+
+  getClassTimetable(classId: string) {
+    return delay(clone(memory.classTimetables[classId] ?? []))
+  },
+
   listExams() {
     return delay(clone(memory.exams))
   },
@@ -321,12 +393,116 @@ export const localApi = {
     return delay(clone(memory.scores))
   },
 
+  listSubjectLeadExams() {
+    return delay(clone(SUBJECT_LEAD_EXAMS))
+  },
+
+  listSubjectLeadRosters(examId?: string) {
+    const list = examId ? SUBJECT_LEAD_ROSTERS.filter((item) => item.examId === examId) : SUBJECT_LEAD_ROSTERS
+    return delay(clone(list))
+  },
+
+  listSubjectLeadProgress() {
+    return delay(clone(SUBJECT_LEAD_PROGRESS))
+  },
+
   saveScore(studentId: string, subject: string, status: ScoreRow['scores'][string]['status'], value: number | null) {
     const row = memory.scores.find((s) => s.studentId === studentId)
     if (row) {
       row.scores[subject] = { status, value: status === 'NORMAL' ? value : null }
     }
     return delay(clone(memory.scores))
+  },
+
+  previewScoreImport(text: string, examName: string, className: string): Promise<ScoreImportPreview> {
+    const table = parseCsv(text)
+    const issues: ScoreImportPreview['issues'] = []
+    const rows: ScoreRow[] = []
+    if (table.length < 2) {
+      return delay({ examName, className, recognized: 0, matched: 0, issues: [{ line: 1, studentNo: '', studentName: '', level: 'error', message: '文件为空或缺少表头' }], rows: [] })
+    }
+    const header = table[0].map((h) => h.replace(/\s/g, ''))
+    const idx = (name: string) => header.findIndex((h) => h.includes(name))
+    const noIdx = idx('学号')
+    const nameIdx = idx('姓名')
+    const subjectIdx = Object.fromEntries(SCORE_SUBJECTS.map((s) => [s, idx(s)])) as Record<string, number>
+    if (noIdx < 0 || nameIdx < 0) {
+      return delay({ examName, className, recognized: 0, matched: 0, issues: [{ line: 1, studentNo: '', studentName: '', level: 'error', message: '模板须包含学号、姓名列' }], rows: [] })
+    }
+    for (let i = 1; i < table.length; i++) {
+      const line = i + 1
+      const rec = table[i]
+      const studentNo = rec[noIdx] ?? ''
+      const studentName = rec[nameIdx] ?? ''
+      const stu = memory.students.find((s) => s.studentNo === studentNo) ?? memory.students.find((s) => s.name === studentName && s.className === className)
+      if (!stu) {
+        issues.push({ line, studentNo, studentName, level: 'error', message: '未匹配到本班学生' })
+        continue
+      }
+      if (stu.className !== className) {
+        issues.push({ line, studentNo, studentName, level: 'warn', message: `学生属于 ${stu.className}，与当前班级不一致` })
+      }
+      const scores: ScoreRow['scores'] = {}
+      for (const sub of SCORE_SUBJECTS) {
+        const raw = (rec[subjectIdx[sub]] ?? '').trim()
+        if (!raw) {
+          scores[sub] = { status: 'NORMAL', value: null }
+          issues.push({ line, studentNo, studentName, level: 'warn', message: `${sub} 成绩为空` })
+          continue
+        }
+        if (raw === '缺考') {
+          scores[sub] = { status: 'ABSENT', value: null }
+          continue
+        }
+        if (raw === '缓考') {
+          scores[sub] = { status: 'DEFERRED', value: null }
+          continue
+        }
+        const num = Number(raw)
+        if (!Number.isFinite(num)) {
+          issues.push({ line, studentNo, studentName, level: 'error', message: `${sub} 成绩无法识别：${raw}` })
+          scores[sub] = { status: 'NORMAL', value: null }
+          continue
+        }
+        if (num < 0 || num > FULL_SCORE) {
+          issues.push({ line, studentNo, studentName, level: 'error', message: `${sub} 超分或为负：${num}（满分 ${FULL_SCORE}）` })
+        }
+        scores[sub] = { status: 'NORMAL', value: num }
+      }
+      rows.push({ studentId: stu.id, studentName: stu.name, className: stu.className, scores })
+    }
+    return delay({
+      examName,
+      className,
+      recognized: table.length - 1,
+      matched: rows.length,
+      issues,
+      rows,
+    })
+  },
+
+  applyScoreImport(rows: ScoreRow[]) {
+    for (const incoming of rows) {
+      const row = memory.scores.find((s) => s.studentId === incoming.studentId)
+      if (row) {
+        row.scores = { ...row.scores, ...incoming.scores }
+      } else {
+        memory.scores.push(clone(incoming))
+      }
+    }
+    return delay(clone(memory.scores))
+  },
+
+  listHistoryScores(filter: { year: string; term: string; className: string; examType: string; subject: string }): Promise<HistoryExamResult[]> {
+    const list = memory.history.filter((item) => {
+      if (filter.year && item.exam.year !== filter.year) return false
+      if (filter.term && item.exam.term !== filter.term) return false
+      if (filter.className && filter.className !== '全部' && item.exam.className !== filter.className) return false
+      if (filter.examType && filter.examType !== '全部' && item.exam.examType !== filter.examType) return false
+      if (filter.subject && filter.subject !== '全部' && item.exam.subject !== filter.subject) return false
+      return true
+    })
+    return delay(clone(list))
   },
 
   listChanges() {

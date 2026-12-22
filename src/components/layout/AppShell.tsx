@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ROLE_SHORT, ROLES } from '../../mocks/catalog'
-import { INLINE_NAV, PRIMARY_NAV, canAccess, modulesFor, pathToModule } from '../../permissions/rbac'
+import { INLINE_NAV, PRIMARY_NAV, canAccess, modulesFor, pathToModule, studentsVisibleTo } from '../../permissions/rbac'
 import { localApi } from '../../services/localApi'
 import { useApp } from '../../store/AppContext'
 import type { Student } from '../../types'
@@ -58,8 +58,8 @@ export function AppShell() {
   }, [])
 
   useEffect(() => {
-    void localApi.searchStudents(q).then(setHits)
-  }, [q, cmdk])
+    void localApi.searchStudents(q).then((list) => setHits(studentsVisibleTo(app.role, list)))
+  }, [q, cmdk, app.role])
 
   useEffect(() => {
     void localApi.listNotices().then((list) => setUnread(list.filter((n) => n.unread).length))
@@ -181,7 +181,7 @@ export function AppShell() {
           {app.archived && (
             <div className="glass v451-banner archive show">
               <div><strong>📦 当前处于历史归档学期（只读模式）</strong>：业务写操作已锁定；书桌布局与个人便签仍可保存。</div>
-              <span className="badge badge-warm mono">ARCHIVED</span>
+              <span className="badge badge-warm">已归档</span>
             </div>
           )}
           <Outlet />
@@ -220,12 +220,14 @@ function NoticePeek() {
   useEffect(() => { void localApi.listNotices().then(setList) }, [])
   return (
     <>
+      <div className="zebra-list">
       {list.slice(0, 4).map((n) => (
         <div key={n.id} className="li">
           <div className="li-main"><span className={`badge ${n.tag === '置顶' ? 'badge-warm' : 'badge-muted'}`}>{n.tag}</span><span className={`ellipsis ${n.unread ? 'b' : ''}`}>{n.title}</span></div>
           <span className="xs muted mono">{n.time}</span>
         </div>
       ))}
+      </div>
     </>
   )
 }

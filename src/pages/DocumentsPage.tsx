@@ -4,6 +4,7 @@ import { PageTabs, Panel } from '../components/ui/BizChrome'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { DocItem } from '../types'
+import { DOC_STATUS_LABEL } from '../utils/labels'
 
 export function DocumentsPage() {
   const app = useApp()
@@ -29,7 +30,7 @@ export function DocumentsPage() {
                   <td>{d.tag}</td>
                   <td>{d.title}</td>
                   <td>{d.who}</td>
-                  <td>{d.status}</td>
+                  <td><span className={`badge ${d.status === 'PENDING' ? 'badge-warm' : d.status === 'APPROVED' ? 'badge-accent' : 'badge-danger'}`}>{DOC_STATUS_LABEL[d.status]}</span></td>
                   <td><button className="btn btn-subtle btn-sm" onClick={() => setCurrent(d)}>处理</button></td>
                 </tr>
               ))}

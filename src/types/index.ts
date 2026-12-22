@@ -190,15 +190,44 @@ export interface AttendanceDay {
   absences: AttendanceAbsence[]
 }
 
+export interface AttendanceMonthDay {
+  date: string
+  weekday: number
+  inMonth: boolean
+  isWeekend: boolean
+  isFuture: boolean
+  expected: number
+  actual: number
+  absent: number
+  late: number
+  abnormal: number
+  status: AttendanceDay['status'] | 'REST' | 'FUTURE' | 'EMPTY'
+  done: boolean
+}
+
 export interface TimetableSlot {
   weekday: number
   period: number
   time: string
+  endTime?: string
   subject: string
   className: string
   room: string
   teacher: string
   swap?: string
+  kind?: 'teach' | 'duty'
+}
+
+export interface PeriodMeta {
+  period: number
+  start: string
+  end: string
+}
+
+export interface RelatedClass {
+  id: string
+  name: string
+  relation: 'homeroom' | 'teaching'
 }
 
 export interface SwapRecord {
@@ -208,6 +237,69 @@ export interface SwapRecord {
   status: '待确认' | '待审批' | '已生效' | '已退回'
   applicant: string
   date: string
+  weekday: number
+  period: number
+  className: string
+  subject: string
+  room: string
+  originalText: string
+  newText: string
+  substituteTeacher?: string
+  targetWeekday?: number
+  targetPeriod?: number
+}
+
+export interface ScoreImportIssue {
+  line: number
+  studentNo: string
+  studentName: string
+  level: 'error' | 'warn'
+  message: string
+}
+
+export interface ScoreImportPreview {
+  examName: string
+  className: string
+  recognized: number
+  matched: number
+  issues: ScoreImportIssue[]
+  rows: ScoreRow[]
+}
+
+export interface HistoryExam {
+  id: string
+  year: string
+  term: '上学期' | '下学期'
+  examType: '月考' | '期中' | '期末' | '质量检测'
+  name: string
+  date: string
+  classId: string
+  className: string
+  subject: string
+  fullScore: number
+  passScore: number
+  excellentScore: number
+}
+
+export interface HistoryScoreStudent {
+  studentId: string
+  studentNo: string
+  studentName: string
+  className: string
+  status: ScoreStatus
+  value: number | null
+}
+
+export interface HistoryExamResult {
+  exam: HistoryExam
+  expected: number
+  attended: number
+  average: number
+  highest: number
+  lowest: number
+  passRate: number
+  excellentRate: number
+  students: HistoryScoreStudent[]
 }
 
 export interface ExamSession {
@@ -302,4 +394,35 @@ export interface SchoolSettings {
   schoolName: string
   boardingEnabled: boolean
   city: string
+}
+
+export interface SubjectLeadExam {
+  id: string
+  name: string
+  date: string
+  grade: string
+  status: string
+}
+
+export interface SubjectLeadClassRoster {
+  examId: string
+  className: string
+  grade: string
+  teacher: string
+  rows: ScoreRow[]
+}
+
+export interface SubjectLeadChapter {
+  index: number
+  title: string
+}
+
+export interface SubjectLeadProgress {
+  className: string
+  grade: string
+  teacher: string
+  completedCount: number
+  currentIndex: number
+  pace: '超前' | '同步' | '落后'
+  note: string
 }
