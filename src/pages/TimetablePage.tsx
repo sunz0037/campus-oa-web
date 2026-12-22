@@ -171,10 +171,7 @@ export function TimetablePage() {
                         className={`tt-card ${SUBJECT_TONE[slot.subject] ?? ''} ${isToday ? 'today' : ''} ${isNow ? 'now' : ''} ${rec ? 'swapped' : ''}`}
                         onClick={() => setDetail({ slot, swap: rec })}
                       >
-                        <div className="between">
-                          <span className="xs muted">{slot.time}–{slot.endTime}</span>
-                          {rec && <span className={`badge ${rec.status === '已生效' ? 'badge-accent' : 'badge-warm'}`}>{badgeText(rec)}</span>}
-                        </div>
+                        {rec && <span className={`badge ${rec.status === '已生效' ? 'badge-accent' : 'badge-warm'}`}>{badgeText(rec)}</span>}
                         <b>{slot.subject}</b>
                         <span className="sm">{slot.className}</span>
                         <span className="xs muted">{slot.room}{mode === 'class' ? ` · ${slot.teacher}` : ''}</span>
