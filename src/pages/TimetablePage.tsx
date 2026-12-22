@@ -101,6 +101,7 @@ export function TimetablePage() {
       setSwaps(list)
       setDraft(null)
       app.toast('调代课申请已提交，课表已标记审批中')
+      setParams({ tab: 'swap' })
       void localApi.listTeacherWeek().then(setMine)
     })
   }
@@ -109,7 +110,7 @@ export function TimetablePage() {
 
   return (
     <div className="page-body">
-      <PageTabs tabs={[['week', '我的课表'], ['school', '全校课表'], ['swap', '调代课申请与台账'], ['hours', '课时统计']]} value={tab} onChange={(id) => setParams({ tab: id })} />
+      <PageTabs tabs={[['week', '我的课表'], ['swap', '调代课申请记录'], ['school', '全校课表'], ['hours', '课时统计']]} value={tab} onChange={(id) => setParams({ tab: id })} />
       {tab === 'week' && (
         <>
           <div className="between wrap-gap">
@@ -180,33 +181,6 @@ export function TimetablePage() {
               ))}
             </div>
           </Panel>
-          <Panel title="调代课申请记录" extra={(app.role === 'TEACHER' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SYS_ADMIN') ? <button className="btn btn-primary btn-sm" disabled={app.archived} onClick={() => {
-            const first = mine.find((s) => s.kind === 'teach')
-            if (first) openApply(first)
-          }}>发起申请</button> : undefined}>
-            <div className="biz-scroll">
-              <table className="biz-table">
-                <thead><tr><th>类型</th><th>摘要</th><th>申请人</th><th>日期</th><th>状态</th><th>操作</th></tr></thead>
-                <tbody>
-                  {swaps.map((s) => (
-                    <tr key={s.id}>
-                      <td>{s.type === 'SWAP' ? '调课' : '代课'}</td>
-                      <td>{s.summary}</td>
-                      <td>{s.applicant}</td>
-                      <td>{s.date}</td>
-                      <td><span className={`badge ${s.status === '已生效' ? 'badge-accent' : s.status === '已退回' ? 'badge-danger' : 'badge-warm'}`}>{s.status}</span></td>
-                      <td>
-                        <button className="btn btn-subtle btn-sm" onClick={() => {
-                          const slot = findSlot(mine, s.weekday, s.period) ?? { weekday: s.weekday, period: s.period, time: '', subject: s.subject, className: s.className, room: s.room, teacher: s.applicant }
-                          setDetail({ slot, swap: s })
-                        }}>详情</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
         </>
       )}
       {tab === 'school' && (
@@ -224,7 +198,7 @@ export function TimetablePage() {
         </Panel>
       )}
       {tab === 'swap' && (
-        <Panel title="调代课台账" extra={(app.role === 'TEACHER' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SYS_ADMIN') ? <button className="btn btn-primary btn-sm" disabled={app.archived} onClick={() => {
+        <Panel title="调代课申请记录" extra={(app.role === 'TEACHER' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SYS_ADMIN') ? <button className="btn btn-primary btn-sm" disabled={app.archived} onClick={() => {
           const first = mine.find((s) => s.kind === 'teach')
           if (first) openApply(first)
           else app.toast('请先在我的课表中选择授课节次')
@@ -239,8 +213,12 @@ export function TimetablePage() {
                     <td>{s.summary}</td>
                     <td>{s.applicant}</td>
                     <td>{s.date}</td>
-                    <td>{s.status}</td>
-                    <td>
+                    <td><span className={`badge ${s.status === '已生效' ? 'badge-accent' : s.status === '已退回' ? 'badge-danger' : 'badge-warm'}`}>{s.status}</span></td>
+                    <td className="row">
+                      <button className="btn btn-subtle btn-sm" onClick={() => {
+                        const slot = findSlot(mine, s.weekday, s.period) ?? { weekday: s.weekday, period: s.period, time: '', subject: s.subject, className: s.className, room: s.room, teacher: s.applicant }
+                        setDetail({ slot, swap: s })
+                      }}>详情</button>
                       {(app.role === 'SUBJECT_LEAD' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SYS_ADMIN') && s.status !== '已生效' && (
                         <button className="btn btn-primary btn-sm" disabled={app.archived} onClick={() => void localApi.confirmSwap(s.id, '已生效').then(setSwaps).then(() => app.toast('已审批生效'))}>审批通过</button>
                       )}
