@@ -9,7 +9,7 @@ import { useApp } from '../store/AppContext'
 import type { ExamSession, GrowthReport, HistoryExamResult, ScoreImportPreview, ScoreRow } from '../types'
 import { downloadCsv, readFileText } from '../utils/csv'
 import { SCORE_STATUS_LABEL } from '../utils/labels'
-import { SCORE_SUBJECTS, analyzeScores, formatScoreCell } from '../utils/scores'
+import { SCORE_SUBJECTS, analyzeScores, formatRank, formatScoreCell, studentTotal, subjectRanks, totalRanks } from '../utils/scores'
 
 export function ExamsPage() {
   const app = useApp()
@@ -46,6 +46,8 @@ export function ExamsPage() {
   const currentExam = exams.find((e) => e.id === examId) ?? exams[0]
   const classScores = useMemo(() => scores.filter((s) => s.className === className), [scores, className])
   const stats = useMemo(() => analyzeScores(classScores), [classScores])
+  const ranksBySubject = useMemo(() => Object.fromEntries(SCORE_SUBJECTS.map((sub) => [sub, subjectRanks(classScores, sub)])), [classScores])
+  const totalRankMap = useMemo(() => totalRanks(classScores), [classScores])
 
   const downloadTemplate = () => {
     const examName = currentExam?.name ?? '当前考试'
@@ -142,40 +144,47 @@ export function ExamsPage() {
           <Panel title={`${currentExam?.name ?? '当前考试'} · ${className} 学生成绩`} extra={<span className="xs muted">缺考 / 缓考不显示为 0，0 分计入均分</span>}>
             <div className="biz-scroll">
               <table className="biz-table">
-                <thead><tr><th>学生</th><th>班级</th><th>语文</th><th>数学</th><th>英语</th></tr></thead>
+                <thead><tr><th>学生</th><th>语文</th><th>数学</th><th>英语</th><th>总分</th><th>总分排名</th></tr></thead>
                 <tbody>
-                  {classScores.map((row) => (
+                  {classScores.map((row) => {
+                    const total = studentTotal(row)
+                    return (
                     <tr key={row.studentId}>
                       <td>{row.studentName}</td>
-                      <td>{row.className}</td>
                       {SCORE_SUBJECTS.map((sub) => {
                         const cell = row.scores[sub]
                         const text = formatScoreCell(cell)
                         return (
                           <td key={sub}>
-                            {canEditScores(app.role) && !app.archived ? (
-                              <input
-                                className="field"
-                                style={{ width: 72 }}
-                                value={cell?.status === 'NORMAL' ? String(cell.value ?? '') : ''}
-                                placeholder={text}
-                                onChange={(e) => {
-                                  const v = e.target.value
-                                  setScores((prev) => prev.map((item) => item.studentId === row.studentId ? { ...item, scores: { ...item.scores, [sub]: { status: 'NORMAL', value: v === '' ? null : Number(v) } } } : item))
-                                }}
-                                onBlur={(e) => {
-                                  const v = e.target.value.trim()
-                                  if (v === '缺考') void localApi.saveScore(row.studentId, sub, 'ABSENT', null).then(setScores)
-                                  else if (v === '缓考') void localApi.saveScore(row.studentId, sub, 'DEFERRED', null).then(setScores)
-                                  else if (v !== '') void localApi.saveScore(row.studentId, sub, 'NORMAL', Number(v)).then(setScores)
-                                }}
-                              />
-                            ) : text}
+                            <div className="score-cell">
+                              {canEditScores(app.role) && !app.archived ? (
+                                <input
+                                  className="field"
+                                  style={{ width: 72 }}
+                                  value={cell?.status === 'NORMAL' ? String(cell.value ?? '') : ''}
+                                  placeholder={text}
+                                  onChange={(e) => {
+                                    const v = e.target.value
+                                    setScores((prev) => prev.map((item) => item.studentId === row.studentId ? { ...item, scores: { ...item.scores, [sub]: { status: 'NORMAL', value: v === '' ? null : Number(v) } } } : item))
+                                  }}
+                                  onBlur={(e) => {
+                                    const v = e.target.value.trim()
+                                    if (v === '缺考') void localApi.saveScore(row.studentId, sub, 'ABSENT', null).then(setScores)
+                                    else if (v === '缓考') void localApi.saveScore(row.studentId, sub, 'DEFERRED', null).then(setScores)
+                                    else if (v !== '') void localApi.saveScore(row.studentId, sub, 'NORMAL', Number(v)).then(setScores)
+                                  }}
+                                />
+                              ) : text}
+                              <span className="xs muted">{formatRank(ranksBySubject[sub]?.[row.studentId])}</span>
+                            </div>
                           </td>
                         )
                       })}
+                      <td>{total ?? '—'}</td>
+                      <td>{formatRank(totalRankMap[row.studentId])}</td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

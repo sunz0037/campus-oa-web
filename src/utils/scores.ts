@@ -47,3 +47,42 @@ export function formatScoreCell(cell: ScoreRow['scores'][string] | undefined): s
   if (cell.status === 'DEFERRED') return '缓考'
   return String(cell.value ?? '')
 }
+
+function rankByScore(entries: { id: string; value: number }[]): Record<string, number> {
+  const sorted = [...entries].sort((a, b) => b.value - a.value)
+  const ranks: Record<string, number> = {}
+  sorted.forEach((item, index) => {
+    ranks[item.id] = index > 0 && item.value === sorted[index - 1].value ? ranks[sorted[index - 1].id] : index + 1
+  })
+  return ranks
+}
+
+export function subjectRanks(rows: ScoreRow[], subject: string): Record<string, number> {
+  return rankByScore(
+    rows
+      .filter((row) => row.scores[subject]?.status === 'NORMAL' && row.scores[subject]?.value !== null)
+      .map((row) => ({ id: row.studentId, value: row.scores[subject]!.value as number })),
+  )
+}
+
+export function studentTotal(row: ScoreRow, subjects: readonly string[] = SCORE_SUBJECTS): number | null {
+  let sum = 0
+  for (const subject of subjects) {
+    const cell = row.scores[subject]
+    if (!cell || cell.status !== 'NORMAL' || cell.value === null) return null
+    sum += cell.value
+  }
+  return sum
+}
+
+export function totalRanks(rows: ScoreRow[], subjects: readonly string[] = SCORE_SUBJECTS): Record<string, number> {
+  return rankByScore(
+    rows
+      .map((row) => ({ id: row.studentId, value: studentTotal(row, subjects) }))
+      .filter((item): item is { id: string; value: number } => item.value !== null),
+  )
+}
+
+export function formatRank(rank: number | undefined): string {
+  return rank ? `第${rank}名` : '—'
+}
