@@ -75,6 +75,7 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 .tt-card.now { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
 .tt-card.swapped { border-color: color-mix(in srgb, var(--warm) 45%, var(--divider)); }
 .tt-swap-hint { color: var(--warm); line-height: 1.3; max-width: 100%; }
+.tt-card-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; }
 
 .sub-yuwen { border-left-color: #2C4A6E; background: color-mix(in srgb, #2C4A6E 10%, var(--glass-solid)); }
 .sub-shuxue { border-left-color: #1F5E46; background: color-mix(in srgb, #1F5E46 10%, var(--glass-solid)); }
