@@ -1,0 +1,189 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { KpiRow, ModeBadge, PageTabs, Panel } from '../components/ui/BizChrome'
+import { canManageDorm } from '../permissions/rbac'
+import { localApi } from '../services/localApi'
+import { useApp } from '../store/AppContext'
+import type { Classroom, Dorm, StaffMember, Student } from '../types'
+
+export function DirectoryPage() {
+  const app = useApp()
+  const nav = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') || 'students'
+  const [students, setStudents] = useState<Student[]>([])
+  const [dorms, setDorms] = useState<Dorm[]>([])
+  const [staff, setStaff] = useState<StaffMember[]>([])
+  const [rooms, setRooms] = useState<Classroom[]>([])
+  const [grade, setGrade] = useState('全部')
+  const [cls, setCls] = useState('全部')
+  const [mode, setMode] = useState('全部')
+  const [q, setQ] = useState('')
+  const [dormId, setDormId] = useState('D305')
+
+  useEffect(() => {
+    void Promise.all([localApi.listStudents(), localApi.listDorms(), localApi.listStaff(), localApi.listRooms()]).then(([s, d, t, r]) => {
+      setStudents(s); setDorms(d); setStaff(t); setRooms(r)
+    })
+  }, [])
+
+  const boarding = app.settings.boardingEnabled
+  const tabs: [string, string][] = [['students', '学生与联系人']]
+  if (boarding) tabs.push(['dorms', '宿舍管理'])
+  tabs.push(['staff', '教职工名录'], ['rooms', '教室资源'])
+  const activeTab = !boarding && tab === 'dorms' ? 'students' : tab
+
+  const filtered = useMemo(() => students.filter((s) => {
+    if (grade !== '全部' && s.grade !== grade) return false
+    if (cls !== '全部' && s.className !== cls) return false
+    if (boarding && mode !== '全部' && s.mode !== mode) return false
+    if (q && !s.name.includes(q) && !s.studentNo.includes(q)) return false
+    return true
+  }), [students, grade, cls, mode, q, boarding])
+
+  const dormName = (id: string | null) => {
+    const d = dorms.find((x) => x.id === id)
+    return d ? `${d.building} ${d.room}` : '—'
+  }
+  const selected = dorms.find((d) => d.id === dormId) ?? dorms[0]
+  const occupants = students.filter((s) => s.dormId === selected?.id)
+
+  return (
+    <div className="page-body">
+      <div className="glass biz-note">
+        <div><span className="demo-flag">V4.5.2 寄宿 / 走读</span> <span style={{ marginLeft: 8 }}>同一学校可同时存在寄宿与走读学生；关闭寄宿后隐藏宿舍管理与宿舍字段。</span></div>
+        <div className="row">
+          <span className="xs muted">演示切换</span>
+          <button className={`chip-btn ${boarding ? 'active' : ''}`} onClick={() => void app.setBoarding(true)}>学校涉及寄宿</button>
+          <button className={`chip-btn ${!boarding ? 'active' : ''}`} onClick={() => void app.setBoarding(false)}>学校不涉及寄宿</button>
+        </div>
+      </div>
+      <PageTabs tabs={tabs} value={activeTab} onChange={(id) => setParams({ tab: id })} />
+
+      {activeTab === 'students' && (
+        <>
+          <KpiRow items={boarding ? [
+            { label: '在册学生', value: students.length },
+            { label: '寄宿学生', value: students.filter((s) => s.mode === '寄宿').length, tone: 'accent-c' },
+            { label: '走读学生', value: students.filter((s) => s.mode === '走读').length },
+            { label: '宿舍数', value: dorms.length },
+          ] : [
+            { label: '在册学生', value: students.length },
+            { label: '走读学生', value: students.length },
+            { label: '本校住宿', value: '不涉及寄宿' },
+            { label: '宿舍数据', value: '不要求' },
+          ]} />
+          <Panel title="学生名录" extra={
+            <div className="biz-filters">
+              <select className="field" value={grade} onChange={(e) => setGrade(e.target.value)}><option>全部</option><option>高一</option><option>高二</option><option>高三</option></select>
+              <select className="field" value={cls} onChange={(e) => setCls(e.target.value)}><option>全部</option>{[...new Set(students.map((s) => s.className))].map((c) => <option key={c}>{c}</option>)}</select>
+              {boarding && <select className="field" value={mode} onChange={(e) => setMode(e.target.value)}><option>全部</option><option>寄宿</option><option>走读</option></select>}
+              <input className="field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="姓名 / 学号" />
+            </div>
+          }>
+            <div className="biz-scroll">
+              <table className="biz-table">
+                <thead><tr><th>学号</th><th>姓名</th><th>班级</th><th>性别</th>{boarding && <><th>就读方式</th><th>对应宿舍</th></>}<th>学籍状态</th><th>操作</th></tr></thead>
+                <tbody>
+                  {filtered.map((s) => (
+                    <tr key={s.id}>
+                      <td className="mono">{s.studentNo}</td>
+                      <td><button className="link-stu" onClick={() => nav(`/students/${s.id}`)}>{s.name}</button></td>
+                      <td>{s.className}</td>
+                      <td>{s.gender}</td>
+                      {boarding && <td><ModeBadge mode={s.mode} /></td>}
+                      {boarding && <td>{s.dormId ? <button className="link-stu accent-c" onClick={() => { setDormId(s.dormId!); setParams({ tab: 'dorms' }) }}>{dormName(s.dormId)}</button> : <span className="muted">—</span>}</td>}
+                      <td><span className="badge badge-accent">{s.status === 'ENROLLED' ? '在读' : s.status === 'SUSPENDED' ? '休学' : '转出'}</span></td>
+                      <td><button className="btn btn-subtle btn-sm" onClick={() => nav(`/students/${s.id}`)}>查看档案</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="page-foot"><span>共 {filtered.length} 名学生</span><span>点击姓名打开 360° 档案</span></div>
+          </Panel>
+        </>
+      )}
+
+      {activeTab === 'dorms' && selected && (
+        <>
+          <KpiRow items={[
+            { label: '宿舍数', value: dorms.length },
+            { label: '可容纳学生合计', value: `${dorms.reduce((a, d) => a + d.cap, 0)} 人` },
+            { label: '已入住学生', value: `${students.filter((s) => s.dormId).length} 人` },
+            { label: '空余床位', value: dorms.reduce((a, d) => a + d.cap, 0) - students.filter((s) => s.dormId).length },
+          ]} />
+          <div className="dorm-layout">
+            <Panel title="宿舍信息" extra={canManageDorm(app.role) ? <button className="btn btn-subtle btn-sm" onClick={() => app.toast('本地演示：新增宿舍仅保存在内存，不请求后台')}>+ 新增宿舍</button> : <span className="xs muted">当前角色仅可查看</span>}>
+              <div className="biz-scroll">
+                <table className="biz-table">
+                  <thead><tr><th>楼栋</th><th>宿舍号</th><th>类型</th><th>可容纳</th><th>已入住</th><th>空余</th><th>入住情况</th></tr></thead>
+                  <tbody>
+                    {dorms.map((d) => {
+                      const n = students.filter((s) => s.dormId === d.id).length
+                      return (
+                        <tr key={d.id} className={d.id === selected.id ? 'sel' : ''} style={{ cursor: 'pointer' }} onClick={() => setDormId(d.id)}>
+                          <td className="b">{d.building}</td>
+                          <td className="mono b">{d.room}</td>
+                          <td>{d.type}</td>
+                          <td className="mono">{d.cap} 人</td>
+                          <td className="mono">{n} 人</td>
+                          <td className="mono">{d.cap - n}</td>
+                          <td><div className="row"><div className="bar" style={{ width: 70 }}><i style={{ width: `${Math.round(n / d.cap * 100)}%` }} /></div><span className="xs muted mono">{Math.round(n / d.cap * 100)}%</span></div></td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+            <Panel title={`${selected.building} ${selected.room} · 宿舍详情`} extra={<span className="badge badge-accent">已入住 {occupants.length} / 可容纳 {selected.cap}</span>}>
+              <div className="xs muted">{selected.floor} · {selected.type}</div>
+              <div className="grid3">
+                <div className="stat"><span className="v">{selected.cap}</span><span className="k">可容纳学生</span></div>
+                <div className="stat"><span className="v accent-c">{occupants.length}</span><span className="k">已入住学生</span></div>
+                <div className="stat"><span className="v">{selected.cap - occupants.length}</span><span className="k">空余床位</span></div>
+              </div>
+              <div className="lbl">床位示意</div>
+              <div className="bed">
+                {occupants.map((s) => <div key={s.id} className="bed-slot"><span className="xs muted">已入住</span><button className="link-stu" onClick={() => nav(`/students/${s.id}`)}>{s.name}</button><span className="xs muted">{s.className}</span></div>)}
+                {Array.from({ length: Math.max(0, selected.cap - occupants.length) }).map((_, i) => <div key={i} className="bed-slot empty"><span className="xs">空余</span></div>)}
+              </div>
+              <div className="lbl">已入住学生信息</div>
+              {occupants.map((s) => (
+                <div key={s.id} className="occ-card">
+                  <span className="avatar-s">{s.name[0]}</span>
+                  <div style={{ flex: 1 }}><button className="link-stu" onClick={() => nav(`/students/${s.id}`)}>{s.name}</button><div className="xs muted">{s.className} · {s.gender}</div></div>
+                  <ModeBadge mode={s.mode} />
+                  <button className="btn btn-subtle btn-sm" onClick={() => nav(`/students/${s.id}`)}>学生档案</button>
+                </div>
+              ))}
+            </Panel>
+          </div>
+        </>
+      )}
+
+      {activeTab === 'staff' && (
+        <Panel title="教职工名录">
+          <div className="biz-scroll">
+            <table className="biz-table">
+              <thead><tr><th>姓名</th><th>职务</th><th>部门</th><th>手机</th><th>角色</th></tr></thead>
+              <tbody>{staff.map((t) => <tr key={t.id}><td className="b">{t.name}</td><td>{t.title}</td><td>{t.dept}</td><td className="mono">{t.phoneMasked}</td><td>{t.roles.join(' / ')}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+
+      {activeTab === 'rooms' && (
+        <Panel title="教室场地">
+          <div className="biz-scroll">
+            <table className="biz-table">
+              <thead><tr><th>教室</th><th>楼栋</th><th>日常容量</th><th>考场容量</th><th>状态</th><th>说明</th></tr></thead>
+              <tbody>{rooms.map((r) => <tr key={r.id}><td className="b">{r.name}</td><td>{r.building}</td><td>{r.dailyCapacity}</td><td>{r.examCapacity}</td><td><span className={`badge ${r.status === 'MAINTENANCE' ? 'badge-danger' : 'badge-accent'}`}>{r.status === 'MAINTENANCE' ? '维修停用' : '可用'}</span></td><td>{r.note}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+    </div>
+  )
+}
