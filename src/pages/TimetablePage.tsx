@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageTabs, Panel } from '../components/ui/BizChrome'
-import { DEMO_PERIOD, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEKDAY_NAMES, findSlot } from '../mocks/timetable'
+import { DEMO_PERIOD, DEMO_TODAY, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEKDAY_NAMES, findSlot } from '../mocks/timetable'
 import { canObservePeerLessons, canSeeSchoolTimetable, peerObserverName, timetableCenterGradeScope } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
@@ -56,7 +56,7 @@ export function TimetablePage() {
   const [peerLessons, setPeerLessons] = useState<PeerLesson[]>([])
   const [busySlots, setBusySlots] = useState<TimetableSlot[]>([])
   const [peerSubject, setPeerSubject] = useState('')
-  const [freeOnly, setFreeOnly] = useState(false)
+  const [peerWeekday, setPeerWeekday] = useState(DEMO_WEEKDAY)
   const [centerClasses, setCenterClasses] = useState<{ id: string; name: string; grade: string; homeroom: string; count: number }[]>([])
   const [centerClassId, setCenterClassId] = useState<string | null>(null)
   const [centerSlots, setCenterSlots] = useState<TimetableSlot[]>([])
@@ -85,11 +85,16 @@ export function TimetablePage() {
     ...peerLessons.filter((s) => s.teacher === observerName).map((s) => s.subject),
   ])]
   const activeSubject = taughtSubjects.includes(peerSubject) ? peerSubject : (taughtSubjects[0] ?? '')
-  const visiblePeerLessons = peerLessons
-    .filter((item) => item.subject === activeSubject && item.teacher !== observerName)
-    .filter((item) => !freeOnly || !busySlots.some((s) => s.weekday === item.weekday && s.period === item.period))
-    .sort((a, b) => a.weekday - b.weekday || a.period - b.period || a.className.localeCompare(b.className, 'zh'))
-  const isFreeAt = (weekday: number, period: number) => !busySlots.some((s) => s.weekday === weekday && s.period === period)
+  const peerDayLessons = peerLessons.filter((item) => item.subject === activeSubject && item.weekday === peerWeekday)
+  const peerClasses = [...new Set(peerLessons.filter((item) => item.subject === activeSubject).map((item) => item.className))]
+    .sort((a, b) => a.localeCompare(b, 'zh'))
+  const peerDates = WEEKDAY_NAMES.map((name, index) => {
+    const weekday = index + 1
+    const date = new Date(`${DEMO_TODAY}T00:00:00`)
+    date.setDate(date.getDate() - (DEMO_WEEKDAY - weekday))
+    const stamp = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    return { weekday, label: `${name} ${stamp}`, isToday: weekday === DEMO_WEEKDAY }
+  })
   const gradeScope = timetableCenterGradeScope(app.role)
   const visibleCenterClasses = centerClasses.filter((c) => !gradeScope || c.grade === gradeScope)
   const centerGrades = ['高一', '高二', '高三'].filter((grade) => visibleCenterClasses.some((c) => c.grade === grade))
@@ -234,8 +239,8 @@ export function TimetablePage() {
       {tab === 'peer' && canObserve && (
         <Panel
           fill={false}
-          title={`同学科授课查阅 · ${observerName ?? ''}`}
-          extra={<span className="xs muted">仅展示所教学科中其他教师的正课，便于空闲时段现场听课</span>}
+          title={`同学科听课 · ${activeSubject || ''}`}
+          extra={<span className="xs muted">默认展示当天，纵向为授课节次，横向为班级</span>}
         >
           <div className="between wrap-gap">
             <div className="row wrap-gap">
@@ -243,35 +248,40 @@ export function TimetablePage() {
                 <button key={subject} className={`chip-btn ${activeSubject === subject ? 'active' : ''}`} onClick={() => setPeerSubject(subject)}>{subject}</button>
               ))}
             </div>
-            <button className={`chip-btn ${freeOnly ? 'active' : ''}`} onClick={() => setFreeOnly((v) => !v)}>仅看本人空闲可听课</button>
+            <div className="row wrap-gap">
+              {peerDates.map((item) => (
+                <button key={item.weekday} className={`chip-btn ${peerWeekday === item.weekday ? 'active' : ''}`} onClick={() => setPeerWeekday(item.weekday)}>
+                  {item.label}{item.isToday ? ' · 当天' : ''}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="xs muted">本人该时段没有授课、班会、答疑或晚自习时，标记为「空闲可听课」。本列表不含其他学科，也不开放课表中心。</div>
-          <div className="biz-scroll">
-            <table className="biz-table">
-              <thead>
-                <tr>
-                  <th>班级</th><th>星期</th><th>节次</th><th>起止时间</th><th>上课地点</th><th>授课教师</th><th>本人状态</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visiblePeerLessons.map((item) => {
-                  const free = isFreeAt(item.weekday, item.period)
+          <div className="xs muted">格子中展示该学科成员教师与上课地点。仅当前学科，不含其他学科。</div>
+          <div className="peer-grid" style={{ gridTemplateColumns: `78px repeat(${Math.max(peerClasses.length, 1)}, minmax(120px, 1fr))` }}>
+            <div className="tt-head">节次</div>
+            {peerClasses.map((className) => <div key={className} className="tt-head">{className}</div>)}
+            {PERIODS_META.map((meta) => (
+              <div key={meta.period} className="tt-row">
+                <div className={`tt-period ${peerWeekday === DEMO_WEEKDAY && meta.period === DEMO_PERIOD ? 'now' : ''}`}>
+                  <b>第 {meta.period} 节</b>
+                  <span className="xs muted">{meta.start}–{meta.end}</span>
+                </div>
+                {peerClasses.map((className) => {
+                  const lesson = peerDayLessons.find((item) => item.className === className && item.period === meta.period)
+                  if (!lesson) {
+                    return <div key={className} className="tt-card empty"><span className="xs muted">无课</span></div>
+                  }
                   return (
-                    <tr key={item.id}>
-                      <td className="b">{item.className}</td>
-                      <td>{WEEKDAY_LABEL[item.weekday]}</td>
-                      <td>第 {item.period} 节</td>
-                      <td className="mono">{item.time}–{item.endTime}</td>
-                      <td>{item.room}</td>
-                      <td>{item.teacher}</td>
-                      <td><span className={`badge ${free ? 'badge-accent' : 'badge-muted'}`}>{free ? '空闲可听课' : '本人有课'}</span></td>
-                    </tr>
+                    <div key={className} className={`tt-card ${SUBJECT_TONE[lesson.subject] ?? ''}`}>
+                      <b>{lesson.teacher}</b>
+                      <span className="xs muted">{lesson.room}</span>
+                    </div>
                   )
                 })}
-              </tbody>
-            </table>
+              </div>
+            ))}
           </div>
-          <div className="page-foot"><span>共 {visiblePeerLessons.length} 节可查阅</span><span>当前学科：{activeSubject || '—'}</span></div>
+          <div className="page-foot"><span>当天可切换本周其他日期</span><span>当前学科：{activeSubject || '—'}</span></div>
         </Panel>
       )}
       {tab === 'school' && canSeeSchool && !selectedCenterClass && (
