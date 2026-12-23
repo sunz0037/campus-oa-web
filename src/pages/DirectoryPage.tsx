@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { KpiRow, ModeBadge, PageTabs, Panel } from '../components/ui/BizChrome'
-import { canManageDorm, canViewStudent, studentsVisibleTo } from '../permissions/rbac'
+import { canManageDorm, canViewStudent, canViewStudentContacts, studentsVisibleTo } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { Classroom, Dorm, StaffMember, Student } from '../types'
@@ -107,7 +107,7 @@ export function DirectoryPage() {
           }>
             <div className="biz-scroll">
               <table className="biz-table">
-                <thead><tr><th>学号</th><th>姓名</th><th>班级</th><th>性别</th>{boarding && <><th>就读方式</th><th>对应宿舍</th></>}<th>学籍状态</th><th>操作</th></tr></thead>
+                <thead><tr><th>学号</th><th>姓名</th><th>班级</th><th>性别</th>{boarding && <><th>就读方式</th><th>对应宿舍</th></>}<th>学籍状态</th><th>监护人</th><th>联系电话</th><th>操作</th></tr></thead>
                 <tbody>
                   {filtered.map((s) => (
                     <tr key={s.id}>
@@ -118,6 +118,8 @@ export function DirectoryPage() {
                       {boarding && <td><ModeBadge mode={s.mode} /></td>}
                       {boarding && <td>{s.dormId ? <button className="link-stu accent-c" onClick={() => { setDormId(s.dormId!); setParams({ tab: 'dorms' }) }}>{dormName(s.dormId)}</button> : <span className="muted">—</span>}</td>}
                       <td><span className="badge badge-accent">{ENROLL_STATUS_LABEL[s.status] ?? s.status}</span></td>
+                      <td>{canViewStudentContacts(app.role, s) ? `${s.guardianName}（${s.guardianRelation}）` : <span className="muted">无联系人权限</span>}</td>
+                      <td className="mono">{canViewStudentContacts(app.role, s) ? s.guardianPhoneMasked : '—'}</td>
                       <td><button className="btn btn-subtle btn-sm" onClick={() => nav(`/students/${s.id}`)}>查看档案</button></td>
                     </tr>
                   ))}

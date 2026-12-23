@@ -3,10 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { PageTabs, Panel } from '../components/ui/BizChrome'
 import { peerLessonGrade } from '../mocks/peerLessons'
 import { DEMO_PERIOD, DEMO_TODAY, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEKDAY_NAMES, findSlot } from '../mocks/timetable'
-import { canObservePeerLessons, canSeeSchoolTimetable, peerObserverName, timetableCenterGradeScope } from '../permissions/rbac'
+import { canObservePeerLessons, canSeeSchoolTimetable, peerObserverName, teachingClassNames, timetableCenterGradeScope } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
-import type { PeerLesson, RelatedClass, SwapRecord, TimetableSlot } from '../types'
+import type { PeerLesson, PeriodMeta, RelatedClass, SwapRecord, TimetableSlot } from '../types'
 import { WEEKDAY_LABEL } from '../utils/labels'
 
 type GridMode = 'mine' | 'class'
@@ -45,7 +45,8 @@ export function TimetablePage() {
   const canSeeSchool = canSeeSchoolTimetable(app.role)
   const canObserve = canObservePeerLessons(app.role)
   const observerName = peerObserverName(app.role)
-  const tab = (requestedTab === 'school' && !canSeeSchool) || (requestedTab === 'peer' && !canObserve) ? 'week' : requestedTab
+  const normalizedTab = requestedTab === 'peer' ? 'group' : requestedTab
+  const tab = (normalizedTab === 'school' && !canSeeSchool) || ((normalizedTab === 'group' || normalizedTab === 'class') && !canObserve) ? 'week' : normalizedTab
   const [swaps, setSwaps] = useState<SwapRecord[]>([])
   const [mine, setMine] = useState<TimetableSlot[]>([])
   const [classes, setClasses] = useState<RelatedClass[]>([])
@@ -62,23 +63,35 @@ export function TimetablePage() {
   const [centerClasses, setCenterClasses] = useState<{ id: string; name: string; grade: string; homeroom: string; count: number }[]>([])
   const [centerClassId, setCenterClassId] = useState<string | null>(null)
   const [centerSlots, setCenterSlots] = useState<TimetableSlot[]>([])
+  const [periods, setPeriods] = useState<PeriodMeta[]>(PERIODS_META)
+  const [classQuery, setClassQuery] = useState('')
+  const [queriedClassId, setQueriedClassId] = useState<string | null>(null)
 
   const reload = () => {
     void localApi.listSwaps().then(setSwaps)
-    void localApi.listTeacherWeek().then(setMine)
+    if (app.role === 'SUBJECT_LEAD') void localApi.listObserverBusySlots('沈明远').then(setMine)
+    else void localApi.listTeacherWeek().then(setMine)
     void localApi.listRelatedClasses().then(setClasses)
     void localApi.getClassTimetable(classId).then(setClassSlots)
     void localApi.listPeerLessons().then(setPeerLessons)
     if (observerName) void localApi.listObserverBusySlots(observerName).then(setBusySlots)
     else setBusySlots([])
     void localApi.listCenterClasses().then(setCenterClasses)
+    void localApi.getSchedule().then((res) => setPeriods(res.periods))
   }
-  useEffect(() => { reload() }, [classId, observerName])
+  useEffect(() => { reload() }, [classId, observerName, app.role])
   useEffect(() => {
-    if ((requestedTab === 'school' && !canSeeSchool) || (requestedTab === 'peer' && !canObserve)) {
+    if (!canObserve || queriedClassId) return
+    const first = teachingClassNames(app.role)[0]
+    const hit = centerClasses.find((c) => c.name === first)
+    if (hit) setClassId(hit.id)
+  }, [canObserve, app.role, centerClasses, queriedClassId])
+  useEffect(() => {
+    if (requestedTab === 'peer' && canObserve) setParams({ tab: 'group' }, { replace: true })
+    else if ((normalizedTab === 'school' && !canSeeSchool) || ((normalizedTab === 'group' || normalizedTab === 'class') && !canObserve)) {
       setParams({ tab: 'week' }, { replace: true })
     }
-  }, [requestedTab, canSeeSchool, canObserve, setParams])
+  }, [requestedTab, normalizedTab, canSeeSchool, canObserve, setParams])
 
   const slots = mode === 'mine' ? mine : classSlots
   const selectedClass = classes.find((c) => c.id === classId)
@@ -177,8 +190,8 @@ export function TimetablePage() {
     <div className="page-body">
       <PageTabs
         tabs={[
-          ['week', '我的课表'],
-          ...(canObserve ? [['peer', '同学科听课'] as [string, string]] : []),
+          ['week', canObserve ? '教师课表' : '我的课表'],
+          ...(canObserve ? [['class', '班级课表'] as [string, string], ['group', '课题组课表'] as [string, string]] : []),
           ['swap', '调代课申请记录'],
           ...(canSeeSchool ? [['school', '课表中心'] as [string, string]] : []),
           ['hours', '课时统计'],
@@ -188,6 +201,7 @@ export function TimetablePage() {
       />
       {tab === 'week' && (
         <>
+          {!canObserve && (
           <div className="between wrap-gap">
             <div className="seg-switch">
               <button className={`chip-btn ${mode === 'mine' ? 'active' : ''}`} onClick={() => setMode('mine')}>我的授课课表</button>
@@ -203,8 +217,9 @@ export function TimetablePage() {
               </div>
             )}
           </div>
+          )}
           <Panel
-            title={mode === 'mine' ? '本周授课课表 · 第 17 教学周' : `${selectedClass?.name ?? ''} 完整周课表`}
+            title={!canObserve && mode === 'class' ? `${selectedClass?.name ?? ''} 完整周课表` : '教师课表 · 第 17 教学周'}
             extra={<span className="xs muted">{mode === 'mine' ? '仅展示本人实际授课与带班课时，已叠加调代课' : '含全学科课程与对应任课教师'}</span>}
           >
             <div className="tt-grid">
@@ -212,10 +227,10 @@ export function TimetablePage() {
               {WEEKDAY_NAMES.map((name, i) => (
                 <div key={name} className={`tt-head ${i + 1 === DEMO_WEEKDAY ? 'today' : ''}`}>{name}{i + 1 === DEMO_WEEKDAY ? ' · 今日' : ''}</div>
               ))}
-              {PERIODS_META.map((meta) => (
+              {periods.map((meta) => (
                 <div key={meta.period} className="tt-row">
                   <div className={`tt-period ${meta.period === DEMO_PERIOD ? 'now' : ''}`}>
-                    <b>第 {meta.period} 节</b>
+                    <b>{meta.name ?? `第 ${meta.period} 节`}</b>
                     <span className="xs muted">{meta.start}–{meta.end}</span>
                   </div>
                   {WEEKDAY_NAMES.map((_, i) => {
@@ -252,10 +267,60 @@ export function TimetablePage() {
           </Panel>
         </>
       )}
-      {tab === 'peer' && canObserve && (
+      {tab === 'class' && canObserve && (
         <Panel
           fill={false}
-          title={`同学科听课 · ${activeSubject || ''}`}
+          title="班级课表"
+          extra={<span className="xs muted">默认展示本人授课班级，其他班级需手工查询</span>}
+        >
+          <div className="row wrap-gap">
+            {teachingClassNames(app.role).map((name) => {
+              const hit = centerClasses.find((c) => c.name === name)
+              return hit ? (
+                <button key={hit.id} className={`chip-btn ${(!queriedClassId && classId === hit.id) || classId === hit.id ? 'active' : ''}`} onClick={() => { setQueriedClassId(null); setClassId(hit.id) }}>{hit.name}</button>
+              ) : null
+            })}
+          </div>
+          <div className="row wrap-gap">
+            <select className="field" value={classQuery} onChange={(e) => setClassQuery(e.target.value)}>
+              <option value="">手工查询其他班级</option>
+              {centerClasses.filter((c) => !teachingClassNames(app.role).includes(c.name)).map((c) => <option key={c.id} value={c.id}>{c.grade} · {c.name}</option>)}
+            </select>
+            <button className="btn btn-subtle btn-sm" onClick={() => { if (classQuery) { setQueriedClassId(classQuery); setClassId(classQuery) } }}>查询</button>
+          </div>
+          {queriedClassId && <div className="xs muted">当前为手工查询结果：{centerClasses.find((c) => c.id === queriedClassId)?.name}</div>}
+          <div className="tt-grid">
+            <div className="tt-head">节次</div>
+            {WEEKDAY_NAMES.map((name, i) => (
+              <div key={name} className={`tt-head ${i + 1 === DEMO_WEEKDAY ? 'today' : ''}`}>{name}{i + 1 === DEMO_WEEKDAY ? ' · 今日' : ''}</div>
+            ))}
+            {periods.map((meta) => (
+              <div key={meta.period} className="tt-row">
+                <div className={`tt-period ${meta.period === DEMO_PERIOD ? 'now' : ''}`}>
+                  <b>{meta.name ?? `第 ${meta.period} 节`}</b>
+                  <span className="xs muted">{meta.start}–{meta.end}</span>
+                </div>
+                {WEEKDAY_NAMES.map((_, i) => {
+                  const weekday = i + 1
+                  const slot = findSlot(classSlots, weekday, meta.period)
+                  if (!slot) return <div key={weekday} className="tt-card empty"><span className="xs muted">空堂</span></div>
+                  return (
+                    <div key={weekday} className={`tt-card ${SUBJECT_TONE[slot.subject] ?? ''}`}>
+                      <b>{slot.subject}</b>
+                      <span className="xs muted">{slot.teacher}</span>
+                      <span className="xs muted">{slot.room}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+      {tab === 'group' && canObserve && (
+        <Panel
+          fill={false}
+          title={`课题组课表 · ${activeSubject || ''}`}
           extra={<span className="xs muted">默认展示当天，纵向为授课节次，横向为班级</span>}
         >
           <div className="between wrap-gap">
@@ -280,10 +345,10 @@ export function TimetablePage() {
           <div className="peer-grid" style={{ gridTemplateColumns: `68px repeat(${Math.max(peerClasses.length, 1)}, 132px)` }}>
             <div className="tt-head peer-sticky">节次</div>
             {peerClasses.map((className) => <div key={className} className="tt-head">{className}</div>)}
-            {PERIODS_META.map((meta) => (
+            {periods.map((meta) => (
               <div key={meta.period} className="tt-row">
                 <div className={`tt-period peer-sticky ${peerWeekday === DEMO_WEEKDAY && meta.period === DEMO_PERIOD ? 'now' : ''}`}>
-                  <b>第 {meta.period} 节</b>
+                  <b>{meta.name ?? `第 ${meta.period} 节`}</b>
                   <span className="xs muted">{meta.start}–{meta.end}</span>
                 </div>
                 {peerClasses.map((className) => {
@@ -339,10 +404,10 @@ export function TimetablePage() {
             {WEEKDAY_NAMES.map((name, i) => (
               <div key={name} className={`tt-head ${i + 1 === DEMO_WEEKDAY ? 'today' : ''}`}>{name}{i + 1 === DEMO_WEEKDAY ? ' · 今日' : ''}</div>
             ))}
-            {PERIODS_META.map((meta) => (
+            {periods.map((meta) => (
               <div key={meta.period} className="tt-row">
                 <div className={`tt-period ${meta.period === DEMO_PERIOD ? 'now' : ''}`}>
-                  <b>第 {meta.period} 节</b>
+                  <b>{meta.name ?? `第 ${meta.period} 节`}</b>
                   <span className="xs muted">{meta.start}–{meta.end}</span>
                 </div>
                 {WEEKDAY_NAMES.map((_, i) => {
@@ -463,7 +528,7 @@ export function TimetablePage() {
                   {WEEKDAY_NAMES.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
                 </select>
                 <select className="field" value={draft.targetPeriod} onChange={(e) => setDraft({ ...draft, targetPeriod: Number(e.target.value) })}>
-                  {PERIODS_META.map((p) => <option key={p.period} value={p.period}>第 {p.period} 节</option>)}
+                  {periods.map((p) => <option key={p.period} value={p.period}>{p.name ?? `第 ${p.period} 节`}</option>)}
                 </select>
               </div>
             ) : (

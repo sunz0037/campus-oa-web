@@ -222,6 +222,14 @@ export interface PeriodMeta {
   period: number
   start: string
   end: string
+  name?: string
+}
+
+export type ScheduleScope = 'LONG' | 'TERM' | 'YEAR'
+
+export interface ScheduleSettings {
+  periods: PeriodMeta[]
+  scope: ScheduleScope
 }
 
 export interface RelatedClass {

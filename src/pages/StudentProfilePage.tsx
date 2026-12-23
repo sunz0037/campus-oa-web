@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ModeBadge } from '../components/ui/BizChrome'
-import { canDecrypt, canViewStudent } from '../permissions/rbac'
+import { canDecrypt, canViewStudent, canViewStudentContacts } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { Dorm, EnrollmentChange, LeaveRecord, Student } from '../types'
@@ -47,7 +47,8 @@ export function StudentProfilePage() {
   }
   const dorm = dorms.find((d) => d.id === stu.dormId)
   const boarding = app.settings.boardingEnabled
-  const decryptOk = canDecrypt(app.role, stu.status === 'ENROLLED')
+  const contactsOk = canViewStudentContacts(app.role, stu)
+  const decryptOk = contactsOk && canDecrypt(app.role, stu.status === 'ENROLLED')
 
   const reveal = async (field: 'phone' | 'idCard') => {
     try {
@@ -84,8 +85,14 @@ export function StudentProfilePage() {
           <div className="b">基本信息</div>
           <div className="facts">
             <div className="fact"><span className="k">身份证</span><span className="v">{plainId || stu.idCardMasked}</span></div>
-            <div className="fact"><span className="k">监护人</span><span className="v">{stu.guardianName}（{stu.guardianRelation}）</span></div>
-            <div className="fact"><span className="k">手机</span><span className="v">{plainPhone || stu.guardianPhoneMasked}</span></div>
+            {contactsOk ? (
+              <>
+                <div className="fact"><span className="k">监护人</span><span className="v">{stu.guardianName}（{stu.guardianRelation}）</span></div>
+                <div className="fact"><span className="k">手机</span><span className="v">{plainPhone || stu.guardianPhoneMasked}</span></div>
+              </>
+            ) : (
+              <div className="fact"><span className="k">学生联系人</span><span className="v muted">当前身份不可查看学生联系人</span></div>
+            )}
             <div className="fact"><span className="k">生日</span><span className="v">{stu.birthday}</span></div>
           </div>
           {decryptOk ? (
