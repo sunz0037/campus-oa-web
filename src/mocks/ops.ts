@@ -39,6 +39,7 @@ export const DOCS: DocItem[] = [
 ]
 
 export const LEAVES: LeaveRecord[] = [
+  { id: 'LV0', docNo: 'QJ-20261218-01', studentId: 'S02', studentName: '李想', className: '高二(3)班', type: 'SICK', startDate: '2026-12-18', endDate: '2026-12-18', days: 1, reason: '病假已批准，晨检计入缺勤', status: 'APPROVED', isProxy: false, returned: false },
   { id: 'LV1', docNo: 'QJ-20261221-07', studentId: 'S02', studentName: '李想', className: '高二(3)班', type: 'SICK', startDate: '2026-12-21', endDate: '2026-12-22', days: 2, reason: '急性肠胃炎，医嘱居家休息', status: 'HOMEROOM_REVIEW', isProxy: false, returned: false },
   { id: 'LV2', docNo: 'QJ-20261220-05', studentId: 'S01', studentName: '王梓涵', className: '高二(3)班', type: 'PERSONAL', startDate: '2026-12-22', endDate: '2026-12-22', days: 1, reason: '返乡办理家事', status: 'HOMEROOM_REVIEW', isProxy: false, returned: false },
   { id: 'LV3', docNo: 'QJ-20261216-03', studentId: 'S03', studentName: '陈一诺', className: '高二(3)班', type: 'PERSONAL', startDate: '2026-12-16', endDate: '2026-12-16', days: 1, reason: '上午事假', status: 'RETURNED', isProxy: false, returned: true },
