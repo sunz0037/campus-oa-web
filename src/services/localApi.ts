@@ -330,27 +330,32 @@ export const localApi = {
     return delay(buildMonthDays(year, month, memory.submittedDates))
   },
 
-  submitAttendance(role: RoleCode, actual: number, absences: AttendanceDay['absences']) {
+  submitAttendance(role: RoleCode, actual: number, absences: AttendanceDay['absences'], date = DEMO_TODAY, expected?: number) {
+    if (!memory.attendanceByDate[date]) memory.attendanceByDate[date] = buildAttendanceDay(date)
+    const day = memory.attendanceByDate[date]
+    const expectedCount = expected ?? day.expected
     const absentCount = absences.filter((a) => a.reasonType === 'SICK' || a.reasonType === 'PERSONAL' || a.reasonType === 'TRUANT').length
-    if (memory.attendance.expected - actual !== absentCount) {
+    if (expectedCount - actual !== absentCount) {
       return Promise.reject(new Error('晨检 N 对 N 校验失败：未到校缺勤条数须等于应到减实到'))
     }
-    memory.attendance.actual = actual
-    memory.attendance.absences = absences
-    memory.attendance.status = 'SUBMITTED'
-    memory.attendance.isProxy = role === 'TEACHER' && ROLES[role].name !== '林清欢'
-    memory.attendanceByDate[memory.attendance.date] = clone(memory.attendance)
-    memory.submittedDates.add(memory.attendance.date)
+    day.expected = expectedCount
+    day.actual = actual
+    day.absences = absences
+    day.status = 'SUBMITTED'
+    day.isProxy = role === 'TEACHER' && ROLES[role].name !== '林清欢'
+    memory.attendanceByDate[date] = clone(day)
+    if (date === DEMO_TODAY) memory.attendance = memory.attendanceByDate[date]
+    memory.submittedDates.add(date)
     pushAudit({
       operator: ROLES[role].name,
       role,
       action: '提交晨检',
-      target: memory.attendance.className,
-      isProxy: memory.attendance.isProxy,
+      target: day.className,
+      isProxy: day.isProxy,
       adminAssist: role === 'SYS_ADMIN',
-      detail: `应到 ${memory.attendance.expected} / 实到 ${actual}`,
+      detail: `应到 ${day.expected} / 实到 ${actual}`,
     })
-    return delay(clone(memory.attendance))
+    return delay(clone(day))
   },
 
   listSwaps() {
