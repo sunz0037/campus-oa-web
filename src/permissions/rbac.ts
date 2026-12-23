@@ -1,11 +1,11 @@
 import type { ModuleId, RoleCode, Student, WidgetDef } from '../types'
 import { WIDGETS } from '../mocks/catalog'
-import { RELATED_CLASSES } from '../mocks/timetable'
+import { PEER_LESSONS } from '../mocks/peerLessons'
+import { CLASSES } from '../mocks/school'
+import { RELATED_CLASSES, TEACHER_WEEK } from '../mocks/timetable'
 
 /** 演示账号周建国为高二年级主任，名录只开放该年级学生。 */
 export const GRADE_DIRECTOR_GRADE = '高二'
-
-const TEACHER_CLASS_IDS = new Set(RELATED_CLASSES.map((c) => c.id))
 
 export const ALL_ROLES: RoleCode[] = [
   'TEACHER',
@@ -110,10 +110,48 @@ export function peerObserverName(role: RoleCode): '林清欢' | '沈明远' | nu
   return null
 }
 
-/** 校园名录学生可见范围：教师看关联班级，年级主任看本年级，其余角色保持全校。 */
+function classIdByName(name: string): string | undefined {
+  return CLASSES.find((c) => c.name === name)?.id
+}
+
+/** 林清欢担任班主任的班级。 */
+export function homeroomClassIds(role: RoleCode): string[] {
+  if (role !== 'TEACHER') return []
+  return RELATED_CLASSES.filter((c) => c.relation === 'homeroom').map((c) => c.id)
+}
+
+/** 本人实际任课班级，可跨年级；代课不计入授课班级。 */
+export function teachingClassIds(role: RoleCode): string[] {
+  if (role === 'TEACHER') {
+    const names = [...new Set(TEACHER_WEEK.filter((s) => s.teacher === '林清欢' && s.kind === 'teach' && s.swap !== '代课').map((s) => s.className))]
+    return names.map(classIdByName).filter((id): id is string => !!id)
+  }
+  if (role === 'SUBJECT_LEAD') {
+    const names = [...new Set(PEER_LESSONS.filter((s) => s.teacher === '沈明远').map((s) => s.className))]
+    return names.map(classIdByName).filter((id): id is string => !!id)
+  }
+  return []
+}
+
+export function teachingClassNames(role: RoleCode): string[] {
+  const ids = new Set([...homeroomClassIds(role), ...teachingClassIds(role)])
+  return CLASSES.filter((c) => ids.has(c.id)).map((c) => c.name)
+}
+
+/** 校园名录学生可见范围：教师/科目负责人看授课与管理班级，年级主任看本年级，教务保持全校，校长与系统管理员全校。 */
 export function canViewStudent(role: RoleCode, student: Pick<Student, 'classId' | 'grade'>): boolean {
-  if (role === 'TEACHER') return TEACHER_CLASS_IDS.has(student.classId)
+  if (role === 'TEACHER' || role === 'SUBJECT_LEAD') {
+    return homeroomClassIds(role).includes(student.classId) || teachingClassIds(role).includes(student.classId)
+  }
   if (role === 'GRADE_DIRECTOR') return student.grade === GRADE_DIRECTOR_GRADE
+  return true
+}
+
+/** 学生联系人：班主任看管理班级，年级主任看本年级，校长与系统管理员看全部；授课教师与科目负责人不看联系人。教务保持现状。 */
+export function canViewStudentContacts(role: RoleCode, student: Pick<Student, 'classId' | 'grade'>): boolean {
+  if (!canViewStudent(role, student)) return false
+  if (role === 'TEACHER') return homeroomClassIds(role).includes(student.classId)
+  if (role === 'SUBJECT_LEAD') return false
   return true
 }
 

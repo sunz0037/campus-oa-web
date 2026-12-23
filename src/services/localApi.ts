@@ -5,10 +5,10 @@ import { AUDIT_LOGS, ATTENDANCE_TODAY, DOCS, ENROLL_CHANGES, EXAMS, LEAVES, NOTE
 import { CLASSES, CLASSROOMS, DORMS, STAFF, STUDENTS } from '../mocks/school'
 import { SUBJECT_LEAD_EXAMS, SUBJECT_LEAD_PROGRESS, SUBJECT_LEAD_ROSTERS } from '../mocks/subjectLead'
 import { PEER_LESSONS, observerBusySlots } from '../mocks/peerLessons'
-import { CLASS_TIMETABLES, DEMO_TODAY, RELATED_CLASSES, TEACHER_WEEK } from '../mocks/timetable'
+import { CLASS_TIMETABLES, DEMO_TODAY, PERIODS_META, RELATED_CLASSES, TEACHER_WEEK } from '../mocks/timetable'
 import { parseCsv } from '../utils/csv'
 import { FULL_SCORE, SCORE_SUBJECTS } from '../utils/scores'
-import { canSeeWidget, isLockedWidget, visibleWidgets } from '../permissions/rbac'
+import { canSeeWidget, canViewStudentContacts, isLockedWidget, visibleWidgets } from '../permissions/rbac'
 import type {
   AttendanceDay,
   AttendanceMonthDay,
@@ -17,8 +17,10 @@ import type {
   ExportJob,
   HistoryExamResult,
   LayoutItem,
+  PeriodMeta,
   RelatedClass,
   RoleCode,
+  ScheduleSettings,
   SchoolSettings,
   ScoreImportPreview,
   ScoreRow,
@@ -58,6 +60,10 @@ const memory = {
   swaps: clone(SWAPS),
   teacherWeek: clone(TEACHER_WEEK),
   classTimetables: clone(CLASS_TIMETABLES),
+  schedule: {
+    periods: PERIODS_META.map((p) => ({ ...p, name: `第 ${p.period} 节` })),
+    scope: 'LONG',
+  } as ScheduleSettings,
   exams: clone(EXAMS),
   scores: clone(SCORE_ROWS),
   history: clone(HISTORY_RESULTS),
@@ -390,6 +396,18 @@ export const localApi = {
     return delay(clone(CLASSES))
   },
 
+  getSchedule() {
+    return delay(clone(memory.schedule))
+  },
+
+  saveSchedule(periods: PeriodMeta[], scope: ScheduleSettings['scope'], role: RoleCode) {
+    if (role !== 'ACADEMIC_ADMIN' && role !== 'SYS_ADMIN') {
+      return Promise.reject(new Error('仅教务可修改课表设置'))
+    }
+    memory.schedule = { periods: clone(periods), scope }
+    return delay(clone(memory.schedule))
+  },
+
   listPeerLessons() {
     return delay(clone(PEER_LESSONS))
   },
@@ -653,6 +671,9 @@ export const localApi = {
 
   updateStudentContact(studentId: string, guardianName: string, phone: string, role: RoleCode) {
     const stu = memory.students.find((s) => s.id === studentId)
+    if (stu && !canViewStudentContacts(role, stu)) {
+      return Promise.reject(new Error('当前身份不可修改学生联系人'))
+    }
     if (stu) {
       stu.guardianName = guardianName
       stu.guardianPhone = phone
