@@ -132,6 +132,16 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 .import-modal { width: min(720px, 100%); max-height: 80vh; overflow: auto; }
 .modal-mask.open .import-modal { margin-top: 0; }
 
+.cal-card { gap: 4px; }
+.cal-meta, .cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.cal-meta span, .cal-foot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.widget .cal-month { flex: 1; min-height: 0; align-content: stretch; gap: 1px 0; }
+.widget .cal-month .cal-day { width: auto; height: auto; min-height: 0; max-height: 22px; font-size: 10px; }
+.att-hero { display: flex; align-items: center; gap: 10px; width: 100%; }
+.att-side { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.att-late { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 0; color: var(--muted); font-size: 11px; }
+.att-late b { color: var(--text); font-size: 13px; }
+
 @media (max-width: 1080px) {
   .month-cal, .tt-grid { overflow: auto; }
   .tt-grid { grid-template-columns: 64px repeat(5, minmax(120px, 1fr)); }

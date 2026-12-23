@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { QUICK_ENTRIES, WIDGET_MAP } from '../../mocks/catalog'
+import { ATTENDANCE_TODAY } from '../../mocks/attendanceMonth'
 import { PERIODS } from '../../mocks/ops'
+import { DEMO_TODAY } from '../../mocks/timetable'
 import { localApi } from '../../services/localApi'
 import { useApp } from '../../store/AppContext'
 import type { DocItem, NoticeItem, StickyNote, Student, TodoItem, WidgetSize } from '../../types'
@@ -139,38 +141,46 @@ function DocsWidget({ size }: { size: WidgetSize }) {
   )
 }
 
+function monthCells(year: number, month: number) {
+  const first = new Date(year, month - 1, 1)
+  const lead = (first.getDay() + 6) % 7
+  const daysInMonth = new Date(year, month, 0).getDate()
+  const prevDays = new Date(year, month - 1, 0).getDate()
+  const cells: { key: string; day: number; other: boolean; today: boolean }[] = []
+  for (let i = lead - 1; i >= 0; i--) cells.push({ key: `p${prevDays - i}`, day: prevDays - i, other: true, today: false })
+  for (let d = 1; d <= daysInMonth; d++) {
+    const stamp = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    cells.push({ key: stamp, day: d, other: false, today: stamp === DEMO_TODAY })
+  }
+  let next = 1
+  while (cells.length % 7 !== 0) cells.push({ key: `n${next}`, day: next++, other: true, today: false })
+  return cells
+}
+
 function CalendarWidget({ size }: { size: WidgetSize }) {
-  const days = []
-  for (let d = 1; d <= 31; d++) days.push(d)
+  const [year, month, day] = DEMO_TODAY.split('-').map(Number)
+  const cells = monthCells(year, month)
   if (size === '1x1') {
-    return <><Head icon="🌤️" title="校历与天气" right={<span className="badge badge-accent mono">第17周</span>} /><div className="card-body" style={{ justifyContent: 'center' }}><div className="row between"><div><div className="mono b" style={{ fontSize: 24 }}>12/18</div><div className="xs muted">星期五 · 冬令作息</div></div><div style={{ textAlign: 'right' }}><div>⛅</div><div className="xs b mono">6°C 多云</div></div></div></div></>
+    return <><Head icon="🌤️" title="校历与天气" right={<span className="badge badge-accent mono">第17周</span>} /><div className="card-body" style={{ justifyContent: 'center' }}><div className="row between"><div><div className="mono b" style={{ fontSize: 24 }}>{month}/{day}</div><div className="xs muted">星期五 · 冬令作息</div></div><div style={{ textAlign: 'right' }}><div>⛅</div><div className="xs b mono">6°C 多云</div></div></div></div></>
   }
   return (
     <>
       <Head icon="🌤️" title="校历与天气" right={<span className="badge badge-accent">第 17 周</span>} />
-      <div className="card-body">
-        <div className="split" style={{ gridTemplateColumns: 'minmax(0,0.9fr) minmax(0,1.1fr)' }}>
-          <div className="date-tile">
-            <div className="xs muted b">12月 · 周五</div>
-            <div className="d serif">18</div>
-            <div className="b sm">⛅ 多云 6°C</div>
-            <div className="xs muted">上海 · 西北风 2 级</div>
-            <div className="xs accent-c b">距期末考 27 天</div>
-          </div>
-          <div className="pane">
-            <div className="lbl">今日日程 · 3 项</div>
-            <div className="mini-row"><span className="mono xs muted">07:40</span><span>高二(3)班晨检</span></div>
-            <div className="mini-row"><span className="mono xs muted">10:05</span><span>语文组集体备课</span></div>
-            <div className="mini-row"><span className="mono xs muted">16:30</span><span>家长会场地确认</span></div>
-          </div>
+      <div className="card-body cal-card">
+        <div className="cal-meta">
+          <span className="xs b">{year} 年 {month} 月</span>
+          <span className="xs muted">⛅ 多云 6°C · 上海</span>
         </div>
-        {(size === '1x3' || size === '2x2') && (
-          <>
-            <div className="lbl">2026 年 12 月</div>
-            <div className="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-            <div className="cal-days">{days.map((d) => <span key={d} className={`cal-day ${d === 18 ? 'today' : ''} ${[4, 11, 22, 24, 31].includes(d) ? 'evt' : ''}`}>{d}</span>)}</div>
-          </>
-        )}
+        <div className="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div className="cal-days cal-month">
+          {cells.map((cell) => (
+            <span key={cell.key} className={`cal-day ${cell.today ? 'today' : ''} ${cell.other ? 'other' : ''}`}>{cell.day}</span>
+          ))}
+        </div>
+        <div className="cal-foot">
+          <span className="xs muted">西北风 2 级</span>
+          <span className="xs accent-c b">距期末考 27 天</span>
+        </div>
       </div>
     </>
   )
@@ -215,7 +225,7 @@ function TimetableWidget({ size }: { size: WidgetSize }) {
   )
 }
 
-function AttendanceWidget({ size }: { size: WidgetSize }) {
+function AttendanceWidget(_props: { size: WidgetSize }) {
   const nav = useNavigate()
   const app = useApp()
   const submit = async () => {
@@ -230,19 +240,28 @@ function AttendanceWidget({ size }: { size: WidgetSize }) {
       app.toast(e instanceof Error ? e.message : '提交失败')
     }
   }
+  const sick = ATTENDANCE_TODAY.absences.filter((a) => a.reasonType === 'SICK').length
+  const personal = ATTENDANCE_TODAY.absences.filter((a) => a.reasonType === 'PERSONAL').length
+  const late = ATTENDANCE_TODAY.absences.filter((a) => a.reasonType === 'LATE' || a.reasonType === 'MID_LEAVE').length
   return (
     <>
       <Head icon="✅" title="今日晨检 · 高二(3)班" right={<span className="xs muted mono">12-18</span>} />
-      <div className="card-body" style={{ alignItems: size === '1x3' ? 'center' : undefined }}>
-        <div className="ring" style={{ ['--p' as string]: 97.8 }}><div><span className="b">44/45</span><span className="xs muted">实到</span></div></div>
-        <div className="grid3" style={{ width: '100%' }}>
-          <div className="stat"><span className="v warm-c">1</span><span className="k">病假</span></div>
-          <div className="stat"><span className="v">0</span><span className="k">事假</span></div>
-          <div className="stat"><span className="v">1</span><span className="k">迟到(不扣)</span></div>
+      <div className="card-body">
+        <div className="att-hero">
+          <div className="ring" style={{ ['--p' as string]: 97.8 }}><div><span className="b">{ATTENDANCE_TODAY.actual}/{ATTENDANCE_TODAY.expected}</span><span className="xs muted">实到</span></div></div>
+          <div className="att-side">
+            <div className="stat"><span className="v warm-c">{sick}</span><span className="k">病假</span></div>
+            <div className="stat"><span className="v">{personal}</span><span className="k">事假</span></div>
+            <div className="att-late"><span>迟到(不扣)</span><b>{late}</b></div>
+          </div>
         </div>
         <div style={{ width: '100%' }}>
-          <div className="mini-row"><button className="link-stu" onClick={() => nav('/students/S02')}>李想</button><span className="badge badge-warm">病假</span></div>
-          <div className="mini-row"><button className="link-stu" onClick={() => nav('/students/S01')}>王梓涵</button><span className="badge badge-muted">迟到(不扣)</span></div>
+          {ATTENDANCE_TODAY.absences.map((item) => (
+            <div key={item.studentId} className="mini-row">
+              <button className="link-stu" onClick={() => nav(`/students/${item.studentId}`)}>{item.studentName}</button>
+              <span className={`badge ${item.reasonType === 'SICK' ? 'badge-warm' : 'badge-muted'}`}>{item.reasonType === 'SICK' ? '病假' : item.reasonType === 'PERSONAL' ? '事假' : '迟到(不扣)'}</span>
+            </div>
+          ))}
         </div>
         <div className="lbl">本周出勤率</div>
         <div className="spark" style={{ width: '100%' }}>{[98, 96, 100, 98, 97.8].map((h, i) => <i key={h + i} className={i === 4 ? 'hi' : ''} style={{ height: `${h}%` }} />)}</div>
