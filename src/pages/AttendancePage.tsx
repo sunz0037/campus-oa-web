@@ -94,11 +94,10 @@ export function AttendancePage() {
   const app = useApp()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || (app.role === 'GRADE_DIRECTOR' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SCHOOL_LEADER' ? 'matrix' : 'calendar')
-  const [reportPage, setReportPage] = useState(false)
   const [modalDay, setModalDay] = useState<AttendanceDay | null>(null)
   const [year, setYear] = useState(2026)
   const [month, setMonth] = useState(12)
-  const [selectedDate, setSelectedDate] = useState(DEMO_TODAY)
+  const selectedDate = DEMO_TODAY
   const [day, setDay] = useState<AttendanceDay | null>(null)
   const [monthDays, setMonthDays] = useState<AttendanceMonthDay[]>([])
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
@@ -110,7 +109,7 @@ export function AttendancePage() {
     void localApi.getAttendanceMonth(year, month).then(setMonthDays)
     void localApi.listLeaves().then(setLeaves)
   }
-  useEffect(() => { reload(selectedDate) }, [selectedDate, year, month])
+  useEffect(() => { reload(selectedDate) }, [year, month])
 
   const tabs: [string, string][] = [['calendar', '班级晨检月历']]
   if (app.role !== 'TEACHER') tabs.push(['matrix', '年级晨检矩阵'])
@@ -137,11 +136,6 @@ export function AttendancePage() {
     void localApi.getAttendance(date).then(setModalDay)
   }
 
-  const openTodayReport = () => {
-    setSelectedDate(DEMO_TODAY)
-    setReportPage(true)
-  }
-
   const submitDay = (target: AttendanceDay, expected: number, actual: number, after: () => void) => {
     if (!Number.isInteger(expected) || !Number.isInteger(actual) || expected < 0 || actual < 0) {
       app.toast('应到和实到须为非负整数')
@@ -163,38 +157,29 @@ export function AttendancePage() {
       {tab === 'calendar' && day && (
         <>
           <div className="between">
-            <div className="row wrap-gap">
-              {reportPage && <button className="btn btn-subtle btn-sm" onClick={() => setReportPage(false)}>返回月度视图</button>}
-              <button className="btn btn-primary btn-sm" onClick={openTodayReport}>当日填报</button>
+            <span />
+            <div className="row">
+              <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(-1)}>上一月</button>
+              <span className="b">{year} 年 {month} 月</span>
+              <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(1)}>下一月</button>
             </div>
-            {!reportPage && (
-              <div className="row">
-                <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(-1)}>上一月</button>
-                <span className="b">{year} 年 {month} 月</span>
-                <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(1)}>下一月</button>
-              </div>
-            )}
           </div>
-          {reportPage && (
-            <Panel title={`${day.className} · ${day.date} 当日填报`} extra={<span className={`badge ${day.status === 'SUBMITTED' ? 'badge-accent' : 'badge-warm'}`}>{ATTENDANCE_STATUS_LABEL[day.status] ?? day.status}</span>}>
-              <AttendanceReportForm day={day} leaves={leaves} canFill={canFill} archived={app.archived} onSubmit={(expected, actual) => submitDay(day, expected, actual, () => undefined)} />
-            </Panel>
-          )}
-          {!reportPage && (
-            <Panel title={`${day.className} · ${year} 年 ${month} 月晨检月历`} extra={<span className="xs muted">点击已开始的日期查看填报情况</span>}>
+          <Panel title={`${day.className} · ${year} 年 ${month} 月晨检月历`} extra={<span className="xs muted">点击已开始的日期查看填报情况</span>}>
               <div className="month-cal">
                 {WEEK_HEAD.map((w) => <div key={w} className="month-cal-head">{w}</div>)}
                 {monthDays.map((cell, i) => (
                   <button
                     key={`${cell.date}-${i}`}
-                    className={`month-cal-cell ${!cell.inMonth ? 'empty' : ''} ${cell.isWeekend ? 'rest' : ''} ${cell.date === DEMO_TODAY ? 'today' : ''} ${cell.date === selectedDate ? 'sel' : ''} ${cell.abnormal > 0 ? 'warn' : ''}`}
+                    className={`month-cal-cell ${!cell.inMonth ? 'empty' : ''} ${cell.isWeekend ? 'rest' : ''} ${cell.date === DEMO_TODAY ? 'today' : ''} ${cell.date === DEMO_TODAY && !cell.done && !cell.isWeekend ? 'need-fill' : ''} ${cell.date === selectedDate ? 'sel' : ''} ${cell.abnormal > 0 ? 'warn' : ''}`}
                     disabled={!cell.inMonth || cell.isFuture}
                     onClick={() => cell.date && openDate(cell.date)}
                   >
                     {cell.inMonth && (
                       <>
                         <div className="between"><b>{Number(cell.date.slice(-2))}</b><span className="xs">{ATTENDANCE_STATUS_LABEL[cell.status]}</span></div>
-                        {cell.isWeekend ? <span className="xs muted">休息</span> : cell.isFuture ? <span className="xs muted">未开始</span> : (
+                        {cell.isWeekend ? <span className="xs muted">休息</span> : cell.isFuture ? <span className="xs muted">未开始</span> : cell.date === DEMO_TODAY && !cell.done ? (
+                          <span className="today-fill-hint">请填报今日晨检</span>
+                        ) : (
                           <div className="month-cal-stats">
                             <span>实到 {cell.actual}</span>
                             <span>缺勤 {cell.absent}</span>
@@ -207,14 +192,13 @@ export function AttendancePage() {
                   </button>
                 ))}
               </div>
-            </Panel>
-          )}
+          </Panel>
           {modalDay && (
             <div className="modal-mask open" onClick={() => setModalDay(null)}>
               <div className="modal-panel attend-modal" onClick={(e) => e.stopPropagation()}>
                 <div className="between">
                   <div>
-                    <b>{modalDay.className} · {modalDay.date} {modalDay.date === DEMO_TODAY ? '当日填报' : '晨检填报'}</b>
+                    <b>{modalDay.className} · {modalDay.date} 晨检填报</b>
                     <div className="xs muted">{ATTENDANCE_STATUS_LABEL[modalDay.status] ?? modalDay.status}</div>
                   </div>
                   <button className="btn btn-subtle btn-sm" onClick={() => setModalDay(null)}>关闭</button>
