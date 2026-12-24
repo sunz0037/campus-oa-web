@@ -1,11 +1,38 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { KpiRow, ModeBadge, PageTabs, Panel } from '../components/ui/BizChrome'
-import { canManageDorm, canViewStudent, canViewStudentContacts, studentsVisibleTo } from '../permissions/rbac'
+import { CLASSES } from '../mocks/school'
+import { canManageDorm, canViewStudent, canViewStudentContacts, homeroomClassIds, studentsVisibleTo, teachingClassNames } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
 import type { Classroom, Dorm, StaffMember, Student } from '../types'
 import { ENROLL_STATUS_LABEL, roleLabel } from '../utils/labels'
+
+function classSort(a: string, b: string) {
+  const gradeOrder = (name: string) => ['高一', '高二', '高三'].indexOf(name.slice(0, 2))
+  const num = (name: string) => Number(name.match(/\((\d+)\)/)?.[1] ?? 0)
+  return gradeOrder(a) - gradeOrder(b) || num(a) - num(b) || a.localeCompare(b, 'zh')
+}
+
+function ClassPie({ slices }: { slices: { label: string; value: number; color: string }[] }) {
+  const total = slices.reduce((sum, item) => sum + item.value, 0)
+  let cursor = 0
+  const stops = total === 0
+    ? 'var(--subtle) 0 100%'
+    : slices.map((item) => {
+      const start = cursor
+      cursor += (item.value / total) * 100
+      return `${item.color} ${start}% ${cursor}%`
+    }).join(', ')
+  return (
+    <div className="class-pie" style={{ background: `conic-gradient(${stops})` }}>
+      <div className="class-pie-hole">
+        <b>{total}</b>
+        <span>本班人数</span>
+      </div>
+    </div>
+  )
+}
 
 export function DirectoryPage() {
   const app = useApp()
@@ -21,6 +48,7 @@ export function DirectoryPage() {
   const [mode, setMode] = useState('全部')
   const [q, setQ] = useState('')
   const [dormId, setDormId] = useState('D305')
+  const [chartClass, setChartClass] = useState('')
 
   useEffect(() => {
     void Promise.all([localApi.listStudents(), localApi.listDorms(), localApi.listStaff(), localApi.listRooms()]).then(([s, d, t, r]) => {
@@ -48,6 +76,41 @@ export function DirectoryPage() {
   if (boarding) tabs.push(['dorms', '宿舍管理'])
   tabs.push(['staff', '教职工名录'], ['rooms', '教室资源'])
   const activeTab = !boarding && tab === 'dorms' ? 'students' : tab
+
+  const visibleClassNames = useMemo(() => [...new Set(visibleStudents.map((s) => s.className))].sort(classSort), [visibleStudents])
+  const defaultClassName = useMemo(() => {
+    const homeroom = CLASSES.find((c) => homeroomClassIds(app.role).includes(c.id))?.name
+    if (homeroom && visibleClassNames.includes(homeroom)) return homeroom
+    const taught = teachingClassNames(app.role).find((name) => visibleClassNames.includes(name))
+    if (taught) return taught
+    const pool = grade === '全部' ? visibleClassNames : visibleClassNames.filter((name) => visibleStudents.some((s) => s.className === name && s.grade === grade))
+    return pool[0] ?? ''
+  }, [app.role, visibleClassNames, visibleStudents, grade])
+
+  useEffect(() => {
+    setChartClass('')
+  }, [app.role])
+
+  useEffect(() => {
+    if (cls !== '全部') setChartClass(cls)
+  }, [cls])
+
+  useEffect(() => {
+    const pool = grade === '全部' ? visibleClassNames : classOptions
+    if (chartClass && !pool.includes(chartClass)) setChartClass(defaultClassName)
+  }, [chartClass, classOptions, defaultClassName, grade, visibleClassNames])
+
+  const activeClassName = cls !== '全部' ? cls : (chartClass || defaultClassName)
+  const classStudents = useMemo(() => visibleStudents.filter((s) => s.className === activeClassName), [visibleStudents, activeClassName])
+  const boardingSlices = [
+    { label: '寄宿', value: classStudents.filter((s) => s.mode === '寄宿').length, color: 'var(--accent)' },
+    { label: '走读', value: classStudents.filter((s) => s.mode === '走读').length, color: 'var(--warm)' },
+  ]
+  const genderSlices = [
+    { label: '女生', value: classStudents.filter((s) => s.gender === '女').length, color: 'var(--accent)' },
+    { label: '男生', value: classStudents.filter((s) => s.gender === '男').length, color: 'var(--warm)' },
+  ]
+  const chartSlices = boarding ? boardingSlices : genderSlices
 
   const filtered = useMemo(() => visibleStudents.filter((s) => {
     if (grade !== '全部' && s.grade !== grade) return false
@@ -80,17 +143,33 @@ export function DirectoryPage() {
 
       {activeTab === 'students' && (
         <>
-          <KpiRow items={boarding ? [
-            { label: '在册学生', value: visibleStudents.length },
-            { label: '寄宿学生', value: visibleStudents.filter((s) => s.mode === '寄宿').length, tone: 'accent-c' },
-            { label: '走读学生', value: visibleStudents.filter((s) => s.mode === '走读').length },
-            { label: '宿舍数', value: dorms.length },
-          ] : [
-            { label: '在册学生', value: visibleStudents.length },
-            { label: '走读学生', value: visibleStudents.length },
-            { label: '本校住宿', value: '不涉及寄宿' },
-            { label: '宿舍数据', value: '不要求' },
-          ]} />
+          <section className="glass class-situation">
+            <div className="between wrap-gap">
+              <div>
+                <div className="xs muted">本班情况</div>
+                <div className="b class-situation-name">{activeClassName || '暂无班级'}</div>
+                <div className="xs muted">{boarding ? '寄宿与走读构成' : '本班性别构成 · 学校不涉及寄宿'}</div>
+              </div>
+              {(grade === '全部' ? visibleClassNames : classOptions).length > 1 && (
+                <select className="field" value={activeClassName} onChange={(e) => { setChartClass(e.target.value); if (cls !== '全部') setCls(e.target.value) }}>
+                  {(grade === '全部' ? visibleClassNames : classOptions).map((name) => <option key={name}>{name}</option>)}
+                </select>
+              )}
+            </div>
+            <div className="class-situation-body">
+              <ClassPie slices={chartSlices} />
+              <div className="class-legend">
+                {chartSlices.map((item) => (
+                  <div key={item.label} className="class-legend-row">
+                    <i style={{ background: item.color }} />
+                    <span>{item.label}</span>
+                    <b>{item.value} 人</b>
+                    <span className="xs muted">{classStudents.length ? Math.round(item.value / classStudents.length * 100) : 0}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
           <Panel title="学生名录" extra={
             <div className="biz-filters">
               <select className="field" value={grade} onChange={(e) => { setGrade(e.target.value); setCls('全部') }}>
