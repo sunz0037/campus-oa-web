@@ -255,9 +255,6 @@ export function TimetablePage() {
                         <span className="sm">{slot.className}</span>
                         <span className="xs muted">{slot.room}{mode === 'class' ? ` · ${slot.teacher}` : ''}</span>
                         {rec && <span className="xs tt-swap-hint ellipsis">{rec.newText}</span>}
-                        {mode === 'mine' && slot.kind === 'teach' && (
-                          <span className="xs accent-c" onClick={(e) => { e.stopPropagation(); openApply(slot) }}>申请调代课</span>
-                        )}
                       </button>
                     )
                   })}
@@ -270,8 +267,7 @@ export function TimetablePage() {
       {tab === 'class' && canObserve && (
         <Panel
           fill={false}
-          title="班级课表"
-          extra={<span className="xs muted">默认展示本人授课班级，其他班级需手工查询</span>}
+          extra={<span className="xs muted">默认展示本人授课班级，其他班级需查询</span>}
         >
           <div className="row wrap-gap">
             {teachingClassNames(app.role).map((name) => {
@@ -280,15 +276,13 @@ export function TimetablePage() {
                 <button key={hit.id} className={`chip-btn ${(!queriedClassId && classId === hit.id) || classId === hit.id ? 'active' : ''}`} onClick={() => { setQueriedClassId(null); setClassId(hit.id) }}>{hit.name}</button>
               ) : null
             })}
-          </div>
-          <div className="row wrap-gap">
             <select className="field" value={classQuery} onChange={(e) => setClassQuery(e.target.value)}>
-              <option value="">手工查询其他班级</option>
+              <option value="">查询其他班级</option>
               {centerClasses.filter((c) => !teachingClassNames(app.role).includes(c.name)).map((c) => <option key={c.id} value={c.id}>{c.grade} · {c.name}</option>)}
             </select>
             <button className="btn btn-subtle btn-sm" onClick={() => { if (classQuery) { setQueriedClassId(classQuery); setClassId(classQuery) } }}>查询</button>
           </div>
-          {queriedClassId && <div className="xs muted">当前为手工查询结果：{centerClasses.find((c) => c.id === queriedClassId)?.name}</div>}
+          {queriedClassId && <div className="xs muted">当前为查询结果：{centerClasses.find((c) => c.id === queriedClassId)?.name}</div>}
           <div className="tt-grid">
             <div className="tt-head">节次</div>
             {WEEKDAY_NAMES.map((name, i) => (
@@ -320,7 +314,6 @@ export function TimetablePage() {
       {tab === 'group' && canObserve && (
         <Panel
           fill={false}
-          title={`课题组课表 · ${activeSubject || ''}`}
           extra={<span className="xs muted">默认展示当天，纵向为授课节次，横向为班级</span>}
         >
           <div className="between wrap-gap">

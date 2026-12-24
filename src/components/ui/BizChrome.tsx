@@ -23,13 +23,15 @@ export function KpiRow({ items }: { items: { label: string; value: string | numb
   )
 }
 
-export function Panel({ title, extra, children, fill = true }: { title: string; extra?: ReactNode; children: ReactNode; fill?: boolean }) {
+export function Panel({ title, extra, children, fill = true }: { title?: string; extra?: ReactNode; children: ReactNode; fill?: boolean }) {
   return (
     <div className="glass biz-panel" style={{ flex: fill ? 1 : '0 0 auto' }}>
-      <div className="between">
-        <div className="b" style={{ fontSize: 15 }}>{title}</div>
-        {extra}
-      </div>
+      {(title || extra) && (
+        <div className="between">
+          {title ? <div className="b" style={{ fontSize: 15 }}>{title}</div> : <span />}
+          {extra}
+        </div>
+      )}
       {children}
     </div>
   )
