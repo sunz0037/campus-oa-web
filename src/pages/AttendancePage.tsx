@@ -156,15 +156,17 @@ export function AttendancePage() {
       <PageTabs tabs={tabs} value={tab} onChange={(id) => setParams({ tab: id })} />
       {tab === 'calendar' && day && (
         <>
-          <div className="between">
-            <span />
-            <div className="row">
-              <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(-1)}>上一月</button>
-              <span className="b">{year} 年 {month} 月</span>
-              <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(1)}>下一月</button>
-            </div>
-          </div>
-          <Panel title={`${day.className} · ${year} 年 ${month} 月晨检月历`} extra={<span className="xs muted">点击已开始的日期查看填报情况</span>}>
+          <Panel
+            title={`${day.className} · ${year} 年 ${month} 月晨检月历`}
+            extra={(
+              <div className="row wrap-gap">
+                <span className="xs muted">点击已开始的日期查看填报情况</span>
+                <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(-1)}>上一月</button>
+                <span className="b">{year} 年 {month} 月</span>
+                <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(1)}>下一月</button>
+              </div>
+            )}
+          >
               <div className="month-cal">
                 {WEEK_HEAD.map((w) => <div key={w} className="month-cal-head">{w}</div>)}
                 {monthDays.map((cell, i) => (
