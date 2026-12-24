@@ -72,9 +72,13 @@ textarea.field { height: auto; min-height: 72px; padding: 8px 10px; resize: vert
 .class-legend { display: flex; flex-direction: column; gap: 10px; min-width: 180px; }
 .class-legend-row { display: grid; grid-template-columns: 10px 48px auto auto; align-items: center; gap: 8px; }
 .class-legend-row i { width: 10px; height: 10px; border-radius: 99px; }
-.attend-report { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 12px; }
-.attend-field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; }
-.attend-field .field { width: 100%; }
+.attend-sheet { display: flex; flex-direction: column; gap: 16px; }
+.attend-report { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.attend-field { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--subtle); font-size: 12.5px; font-weight: 600; }
+.attend-field .field { width: 100%; height: 42px; font-size: 22px; font-weight: 800; background: var(--glass-solid); }
+.attend-leave { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--subtle); }
+.modal-panel { background: var(--glass-solid); border: 1px solid var(--glass-border); border-radius: 20px; box-shadow: var(--shadow); padding: 18px 20px; }
+.attend-modal { width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; }
 
 .class-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .class-card { min-height: 108px; border-radius: 16px; padding: 14px 16px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: var(--glass-solid); border: 1px solid var(--divider); }

@@ -11,13 +11,91 @@ import { ABSENCE_REASON_LABEL, ATTENDANCE_STATUS_LABEL, LEAVE_STATUS_FILTERS, le
 
 const WEEK_HEAD = ['一', '二', '三', '四', '五', '六', '日']
 
+function leaveRows(day: AttendanceDay, leaves: LeaveRecord[]) {
+  const approved = leaves.filter((l) => l.className === day.className && (l.status === 'APPROVED' || l.status === 'RETURNED') && l.startDate <= day.date && l.endDate >= day.date)
+  const rows = approved.map((l) => ({
+    key: l.id,
+    name: l.studentName,
+    label: l.type === 'SICK' ? '病假' : '事假',
+    countsAsAbsence: true,
+  }))
+  for (const item of day.absences) {
+    if (rows.some((row) => row.name === item.studentName && (item.reasonType === 'SICK' || item.reasonType === 'PERSONAL'))) continue
+    rows.push({
+      key: item.studentId + item.reasonType,
+      name: item.studentName,
+      label: ABSENCE_REASON_LABEL[item.reasonType] ?? item.reasonType,
+      countsAsAbsence: item.reasonType === 'SICK' || item.reasonType === 'PERSONAL' || item.reasonType === 'TRUANT',
+    })
+  }
+  return rows
+}
+
+function AttendanceReportForm({
+  day,
+  leaves,
+  canFill,
+  archived,
+  onSubmit,
+}: {
+  day: AttendanceDay
+  leaves: LeaveRecord[]
+  canFill: boolean
+  archived: boolean
+  onSubmit: (expected: number, actual: number) => void
+}) {
+  const absent = day.absences.filter((a) => a.reasonType === 'SICK' || a.reasonType === 'PERSONAL' || a.reasonType === 'TRUANT').length
+  const [expectedInput, setExpectedInput] = useState(String(day.expected))
+  const [actualInput, setActualInput] = useState(String(day.status === 'SUBMITTED' ? day.actual : day.expected - absent))
+  useEffect(() => {
+    setExpectedInput(String(day.expected))
+    setActualInput(String(day.status === 'SUBMITTED' ? day.actual : day.expected - absent))
+  }, [day, absent])
+  const rows = leaveRows(day, leaves)
+  return (
+    <div className="attend-sheet">
+      <div className="attend-report">
+        <label className="attend-field">
+          <span>应到人数</span>
+          <input className="field" inputMode="numeric" value={expectedInput} disabled={!canFill || archived} onChange={(e) => setExpectedInput(e.target.value)} />
+        </label>
+        <label className="attend-field">
+          <span>实到人数</span>
+          <input className="field" inputMode="numeric" value={actualInput} disabled={!canFill || archived} onChange={(e) => setActualInput(e.target.value)} />
+        </label>
+      </div>
+      <div className="attend-leave">
+        <div className="between">
+          <b>当日请假与异常</b>
+          <span className="xs muted">迟到与中途离校不扣实到</span>
+        </div>
+        <div className="zebra-list">
+          {rows.map((row) => (
+            <div key={row.key} className="mini-row">
+              <span>{row.name} · {row.label}</span>
+              <span className={`badge ${row.countsAsAbsence ? 'badge-warm' : 'badge-muted'}`}>{row.countsAsAbsence ? '计入缺勤' : '不扣实到'}</span>
+            </div>
+          ))}
+          {rows.length === 0 && <div className="mini-row"><span className="muted">当日无已批准请假或异常</span></div>}
+        </div>
+      </div>
+      {canFill && day.date <= DEMO_TODAY && (
+        <button className="btn btn-primary" disabled={archived || day.status === 'SUBMITTED'} onClick={() => {
+          const expected = Number(expectedInput)
+          const actual = Number(actualInput)
+          onSubmit(expected, actual)
+        }}>{day.status === 'SUBMITTED' ? '晨检已上报' : day.date === DEMO_TODAY ? '提交今日晨检' : '提交该日晨检'}</button>
+      )}
+    </div>
+  )
+}
+
 export function AttendancePage() {
   const app = useApp()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || (app.role === 'GRADE_DIRECTOR' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SCHOOL_LEADER' ? 'matrix' : 'calendar')
-  const [view, setView] = useState<'day' | 'month'>('month')
-  const [expectedInput, setExpectedInput] = useState('45')
-  const [actualInput, setActualInput] = useState('44')
+  const [reportPage, setReportPage] = useState(false)
+  const [modalDay, setModalDay] = useState<AttendanceDay | null>(null)
   const [year, setYear] = useState(2026)
   const [month, setMonth] = useState(12)
   const [selectedDate, setSelectedDate] = useState(DEMO_TODAY)
@@ -33,12 +111,6 @@ export function AttendancePage() {
     void localApi.listLeaves().then(setLeaves)
   }
   useEffect(() => { reload(selectedDate) }, [selectedDate, year, month])
-  useEffect(() => {
-    if (!day) return
-    const absent = day.absences.filter((a) => a.reasonType === 'SICK' || a.reasonType === 'PERSONAL' || a.reasonType === 'TRUANT').length
-    setExpectedInput(String(day.expected))
-    setActualInput(String(day.status === 'SUBMITTED' ? day.actual : day.expected - absent))
-  }, [day])
 
   const tabs: [string, string][] = [['calendar', '班级晨检月历']]
   if (app.role !== 'TEACHER') tabs.push(['matrix', '年级晨检矩阵'])
@@ -62,32 +134,26 @@ export function AttendancePage() {
       app.toast('该日尚未开始，不能填报')
       return
     }
-    setSelectedDate(date)
-    setView('day')
+    void localApi.getAttendance(date).then(setModalDay)
   }
 
-  const openTodayReport = () => openDate(DEMO_TODAY)
+  const openTodayReport = () => {
+    setSelectedDate(DEMO_TODAY)
+    setReportPage(true)
+  }
 
-  const leaveSummary = useMemo(() => {
-    if (!day) return []
-    const approved = leaves.filter((l) => l.className === day.className && (l.status === 'APPROVED' || l.status === 'RETURNED') && l.startDate <= day.date && l.endDate >= day.date)
-    const rows = approved.map((l) => ({
-      key: l.id,
-      name: l.studentName,
-      label: l.type === 'SICK' ? '病假' : '事假',
-      countsAsAbsence: true,
-    }))
-    for (const item of day.absences) {
-      if (rows.some((row) => row.name === item.studentName && (item.reasonType === 'SICK' || item.reasonType === 'PERSONAL'))) continue
-      rows.push({
-        key: item.studentId + item.reasonType,
-        name: item.studentName,
-        label: ABSENCE_REASON_LABEL[item.reasonType] ?? item.reasonType,
-        countsAsAbsence: item.reasonType === 'SICK' || item.reasonType === 'PERSONAL' || item.reasonType === 'TRUANT',
-      })
+  const submitDay = (target: AttendanceDay, expected: number, actual: number, after: () => void) => {
+    if (!Number.isInteger(expected) || !Number.isInteger(actual) || expected < 0 || actual < 0) {
+      app.toast('应到和实到须为非负整数')
+      return
     }
-    return rows
-  }, [day, leaves])
+    void localApi.submitAttendance(app.role, actual, target.absences, target.date, expected).then((saved) => {
+      app.toast('晨检提交成功')
+      reload(target.date)
+      if (modalDay?.date === saved.date) setModalDay(saved)
+      after()
+    }).catch((e: Error) => app.toast(e.message))
+  }
 
   const canFill = app.role === 'TEACHER' || app.role === 'SYS_ADMIN'
 
@@ -98,13 +164,10 @@ export function AttendancePage() {
         <>
           <div className="between">
             <div className="row wrap-gap">
-              <div className="seg-switch">
-                <button className={`chip-btn ${view === 'day' ? 'active' : ''}`} onClick={() => setView('day')}>日视图</button>
-                <button className={`chip-btn ${view === 'month' ? 'active' : ''}`} onClick={() => setView('month')}>月度视图</button>
-              </div>
+              {reportPage && <button className="btn btn-subtle btn-sm" onClick={() => setReportPage(false)}>返回月度视图</button>}
               <button className="btn btn-primary btn-sm" onClick={openTodayReport}>当日填报</button>
             </div>
-            {view === 'month' && (
+            {!reportPage && (
               <div className="row">
                 <button className="btn btn-subtle btn-sm" onClick={() => shiftMonth(-1)}>上一月</button>
                 <span className="b">{year} 年 {month} 月</span>
@@ -112,43 +175,13 @@ export function AttendancePage() {
               </div>
             )}
           </div>
-          {view === 'day' && (
-            <Panel title={`${day.className} · ${day.date} ${day.date === DEMO_TODAY ? '当日填报' : '晨检填报'}`} extra={<span className="xs muted">{ATTENDANCE_STATUS_LABEL[day.status] ?? day.status} · 迟到与中途离校不扣实到</span>}>
-              <div className="attend-report">
-                <label className="attend-field">
-                  <span>应到人数</span>
-                  <input className="field" inputMode="numeric" value={expectedInput} disabled={!canFill || app.archived} onChange={(e) => setExpectedInput(e.target.value)} />
-                </label>
-                <label className="attend-field">
-                  <span>实到人数</span>
-                  <input className="field" inputMode="numeric" value={actualInput} disabled={!canFill || app.archived} onChange={(e) => setActualInput(e.target.value)} />
-                </label>
-              </div>
-              <div className="lbl">当日请假与异常</div>
-              <div className="zebra-list">
-                {leaveSummary.map((row) => (
-                  <div key={row.key} className="mini-row">
-                    <span>{row.name} · {row.label}</span>
-                    <span className="badge badge-muted">{row.countsAsAbsence ? '计入缺勤' : '不扣实到'}</span>
-                  </div>
-                ))}
-                {leaveSummary.length === 0 && <div className="mini-row"><span className="muted">当日无已批准请假或异常</span></div>}
-              </div>
-              {canFill && day.date <= DEMO_TODAY && (
-                <button className="btn btn-primary" disabled={app.archived || day.status === 'SUBMITTED'} onClick={() => {
-                  const expected = Number(expectedInput)
-                  const actual = Number(actualInput)
-                  if (!Number.isInteger(expected) || !Number.isInteger(actual) || expected < 0 || actual < 0) {
-                    app.toast('应到和实到须为非负整数')
-                    return
-                  }
-                  void localApi.submitAttendance(app.role, actual, day.absences, day.date, expected).then(() => { app.toast('晨检提交成功'); reload(day.date) }).catch((e: Error) => app.toast(e.message))
-                }}>{day.status === 'SUBMITTED' ? '晨检已上报' : day.date === DEMO_TODAY ? '提交今日晨检' : '提交该日晨检'}</button>
-              )}
+          {reportPage && (
+            <Panel title={`${day.className} · ${day.date} 当日填报`} extra={<span className={`badge ${day.status === 'SUBMITTED' ? 'badge-accent' : 'badge-warm'}`}>{ATTENDANCE_STATUS_LABEL[day.status] ?? day.status}</span>}>
+              <AttendanceReportForm day={day} leaves={leaves} canFill={canFill} archived={app.archived} onSubmit={(expected, actual) => submitDay(day, expected, actual, () => undefined)} />
             </Panel>
           )}
-          {view === 'month' && (
-            <Panel title={`${day.className} · ${year} 年 ${month} 月晨检月历`} extra={<span className="xs muted">点击当日或「当日填报」进入填报</span>}>
+          {!reportPage && (
+            <Panel title={`${day.className} · ${year} 年 ${month} 月晨检月历`} extra={<span className="xs muted">点击已开始的日期查看填报情况</span>}>
               <div className="month-cal">
                 {WEEK_HEAD.map((w) => <div key={w} className="month-cal-head">{w}</div>)}
                 {monthDays.map((cell, i) => (
@@ -175,6 +208,20 @@ export function AttendancePage() {
                 ))}
               </div>
             </Panel>
+          )}
+          {modalDay && (
+            <div className="modal-mask open" onClick={() => setModalDay(null)}>
+              <div className="modal-panel attend-modal" onClick={(e) => e.stopPropagation()}>
+                <div className="between">
+                  <div>
+                    <b>{modalDay.className} · {modalDay.date} {modalDay.date === DEMO_TODAY ? '当日填报' : '晨检填报'}</b>
+                    <div className="xs muted">{ATTENDANCE_STATUS_LABEL[modalDay.status] ?? modalDay.status}</div>
+                  </div>
+                  <button className="btn btn-subtle btn-sm" onClick={() => setModalDay(null)}>关闭</button>
+                </div>
+                <AttendanceReportForm day={modalDay} leaves={leaves} canFill={canFill} archived={app.archived} onSubmit={(expected, actual) => submitDay(modalDay, expected, actual, () => undefined)} />
+              </div>
+            </div>
           )}
         </>
       )}
