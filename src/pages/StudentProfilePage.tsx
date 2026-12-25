@@ -4,12 +4,14 @@ import { ModeBadge } from '../components/ui/BizChrome'
 import { canDecrypt, canViewStudent, canViewStudentContacts } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
+import { useAi } from '../store/AiContext'
 import type { Dorm, EnrollmentChange, LeaveRecord, Student } from '../types'
 import { APPROVAL_STATUS_LABEL, CHANGE_TYPE_LABEL, leaveStatusLabel } from '../utils/labels'
 
 export function StudentProfilePage() {
   const { id = '' } = useParams()
   const app = useApp()
+  const ai = useAi()
   const nav = useNavigate()
   const [stu, setStu] = useState<Student | null>(null)
   const [dorms, setDorms] = useState<Dorm[]>([])
@@ -76,7 +78,12 @@ export function StudentProfilePage() {
             <span className="badge badge-accent">{stu.status === 'ENROLLED' ? '在读' : stu.status === 'SUSPENDED' ? '休学' : '转出'}</span>
             {stu.mobileAccess === 'HISTORY_READONLY' && <span className="badge badge-amber">家长移动端：保留历史，仅查看</span>}
           </div>
-          <button className="btn btn-subtle btn-sm" onClick={() => nav('/directory')}>返回名录</button>
+          <div className="row">
+            {stu && canViewStudent(app.role, stu) && (
+              <button className="btn btn-subtle btn-sm" onClick={() => ai.openAi({ scene: 3, context: { studentId: stu.id, className: stu.className }, contextLabel: `${stu.name} · 家长沟通提纲` })}>AI 家长沟通提纲</button>
+            )}
+            <button className="btn btn-subtle btn-sm" onClick={() => nav('/directory')}>返回名录</button>
+          </div>
         </div>
       </div>
 

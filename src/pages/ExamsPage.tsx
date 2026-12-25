@@ -6,6 +6,7 @@ import { STUDENTS } from '../mocks/school'
 import { canEditScores } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
+import { useAi } from '../store/AiContext'
 import type { ExamSession, GrowthReport, HistoryExamResult, ScoreImportPreview, ScoreRow } from '../types'
 import { downloadCsv, readFileText } from '../utils/csv'
 import { SCORE_STATUS_LABEL } from '../utils/labels'
@@ -13,6 +14,7 @@ import { SCORE_SUBJECTS, analyzeScores, formatRank, formatScoreCell, studentTota
 
 export function ExamsPage() {
   const app = useApp()
+  const ai = useAi()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'sessions'
   const [exams, setExams] = useState<ExamSession[]>([])
@@ -140,6 +142,11 @@ export function ExamsPage() {
             )}
             <button className="btn btn-subtle btn-sm" onClick={exportScores}>导出成绩</button>
             <button className="btn btn-primary btn-sm" onClick={() => setAnalysisOpen(true)}>成绩分析</button>
+            <button className="btn btn-subtle btn-sm" onClick={() => ai.openAi({ scene: 1, context: app.role === 'SUBJECT_LEAD' ? {} : { className }, contextLabel: `${app.role === 'SUBJECT_LEAD' ? '授课班级' : className} · 当前考试` })}>AI 诊断本班成绩</button>
+            <button className="btn btn-subtle btn-sm" onClick={() => ai.openAi({ scene: 2, context: app.role === 'SUBJECT_LEAD' ? {} : { className }, contextLabel: `${app.role === 'SUBJECT_LEAD' ? '授课班级' : className} · 退步与偏科` })}>AI 退步与偏科预警</button>
+            {app.role !== 'TEACHER' && (
+              <button className="btn btn-subtle btn-sm" onClick={() => ai.openAi({ scene: 4, contextLabel: '高二年级横向对比' })}>AI 年级横向对比</button>
+            )}
           </div>
           <Panel title={`${currentExam?.name ?? '当前考试'} · ${className} 学生成绩`} extra={<span className="xs muted">缺考 / 缓考不显示为 0，0 分计入均分</span>}>
             <div className="biz-scroll">

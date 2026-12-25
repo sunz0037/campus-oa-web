@@ -586,6 +586,19 @@ export const localApi = {
     return delay(clone(memory.audits))
   },
 
+  recordAiAudit(role: RoleCode, question: string, scene: string, degraded: boolean) {
+    pushAudit({
+      operator: ROLES[role].name,
+      role,
+      action: '校园 AI 助手',
+      target: scene,
+      isProxy: false,
+      adminAssist: role === 'SYS_ADMIN',
+      detail: `${degraded ? '降级 · ' : ''}${question}`,
+    })
+    return Promise.resolve()
+  },
+
   decryptField(studentId: string, field: 'phone' | 'idCard', role: RoleCode) {
     const stu = memory.students.find((s) => s.id === studentId)
     if (!stu) return Promise.reject(new Error('学生不存在'))

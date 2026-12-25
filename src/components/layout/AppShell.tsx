@@ -5,6 +5,8 @@ import { INLINE_NAV, PRIMARY_NAV, canAccess, modulesFor, pathToModule, studentsV
 import { localApi } from '../../services/localApi'
 import { useApp } from '../../store/AppContext'
 import type { Student } from '../../types'
+import { AiDrawer } from '../ai/AiDrawer'
+import { useAi } from '../../store/AiContext'
 import { NavIcon } from './icons'
 
 const TITLES: Record<string, string> = {
@@ -23,6 +25,7 @@ const TITLES: Record<string, string> = {
 
 export function AppShell() {
   const app = useApp()
+  const ai = useAi()
   const loc = useLocation()
   const nav = useNavigate()
   const [expanded, setExpanded] = useState(true)
@@ -51,11 +54,12 @@ export function AppShell() {
         setCmdk(false)
         setRoleOpen(false)
         setNoticeOpen(false)
+        ai.closeAi()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [ai])
 
   useEffect(() => {
     void localApi.searchStudents(q).then((list) => setHits(studentsVisibleTo(app.role, list)))
@@ -124,6 +128,7 @@ export function AppShell() {
               <option value="archived">历史学期 · 归档只读</option>
             </select>
             <button className="glass cmdk-trigger" onClick={() => setCmdk(true)}><span>🔍 搜学生档案</span><span className="kbd mono">⌘K</span></button>
+            <button className="glass ai-entry" onClick={() => ai.openAi()}>校园 AI 助手</button>
             <div className="popover-wrap">
               <button className="glass bell-btn" onClick={() => { setNoticeOpen((v) => !v); setRoleOpen(false) }}><span>🔔 校务通知</span><span className="bell-count mono">{unread}</span></button>
               {noticeOpen && (
@@ -207,6 +212,8 @@ export function AppShell() {
           </div>
         </div>
       )}
+
+      <AiDrawer />
 
       <div className="toast-wrap">
         {app.toasts.map((t) => <div key={t.id} className="toast">{t.text}</div>)}
