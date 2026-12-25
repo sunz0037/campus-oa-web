@@ -6,6 +6,7 @@ import { DEMO_TODAY } from '../mocks/timetable'
 import { canApproveLeave } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
+import { useAi } from '../store/AiContext'
 import type { AttendanceDay, AttendanceMonthDay, LeaveRecord } from '../types'
 import { ABSENCE_REASON_LABEL, ATTENDANCE_STATUS_LABEL, LEAVE_STATUS_FILTERS, leaveStatusLabel, leaveStatusTone } from '../utils/labels'
 
@@ -92,6 +93,7 @@ function AttendanceReportForm({
 
 export function AttendancePage() {
   const app = useApp()
+  const ai = useAi()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || (app.role === 'GRADE_DIRECTOR' || app.role === 'ACADEMIC_ADMIN' || app.role === 'SCHOOL_LEADER' ? 'matrix' : 'calendar')
   const [modalDay, setModalDay] = useState<AttendanceDay | null>(null)
@@ -153,7 +155,10 @@ export function AttendancePage() {
 
   return (
     <div className="page-body">
-      <PageTabs tabs={tabs} value={tab} onChange={(id) => setParams({ tab: id })} />
+      <div className="between tab-ai-row">
+        <PageTabs tabs={tabs} value={tab} onChange={(id) => setParams({ tab: id })} />
+        <button className="btn btn-subtle btn-sm" onClick={() => ai.openAi({ scene: 5, contextLabel: '本周晨检异常' })}>AI 本周异常简报</button>
+      </div>
       {tab === 'calendar' && day && (
         <>
           <Panel

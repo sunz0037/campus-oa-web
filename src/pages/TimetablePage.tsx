@@ -6,6 +6,7 @@ import { DEMO_PERIOD, DEMO_TODAY, DEMO_WEEKDAY, PERIODS_META, SUBJECT_TONE, WEEK
 import { canObservePeerLessons, canSeeSchoolTimetable, peerObserverName, teachingClassNames, timetableCenterGradeScope } from '../permissions/rbac'
 import { localApi } from '../services/localApi'
 import { useApp } from '../store/AppContext'
+import { useAi } from '../store/AiContext'
 import type { PeerLesson, PeriodMeta, RelatedClass, SwapRecord, TimetableSlot } from '../types'
 import { WEEKDAY_LABEL } from '../utils/labels'
 
@@ -40,6 +41,7 @@ function badgeText(rec: SwapRecord): string {
 
 export function TimetablePage() {
   const app = useApp()
+  const ai = useAi()
   const [params, setParams] = useSearchParams()
   const requestedTab = params.get('tab') || 'week'
   const canSeeSchool = canSeeSchoolTimetable(app.role)
@@ -188,17 +190,20 @@ export function TimetablePage() {
 
   return (
     <div className="page-body">
-      <PageTabs
-        tabs={[
-          ['week', canObserve ? '教师课表' : '我的课表'],
-          ...(canObserve ? [['class', '班级课表'] as [string, string], ['group', '课题组课表'] as [string, string]] : []),
-          ['swap', '调代课申请记录'],
-          ...(canSeeSchool ? [['school', '课表中心'] as [string, string]] : []),
-          ['hours', '课时统计'],
-        ]}
-        value={tab}
-        onChange={(id) => setParams({ tab: id })}
-      />
+      <div className="between tab-ai-row">
+        <PageTabs
+          tabs={[
+            ['week', canObserve ? '教师课表' : '我的课表'],
+            ...(canObserve ? [['class', '班级课表'] as [string, string], ['group', '课题组课表'] as [string, string]] : []),
+            ['swap', '调代课申请记录'],
+            ...(canSeeSchool ? [['school', '课表中心'] as [string, string]] : []),
+            ['hours', '课时统计'],
+          ]}
+          value={tab}
+          onChange={(id) => setParams({ tab: id })}
+        />
+        <button className="btn btn-subtle btn-sm" onClick={() => ai.openAi({ scene: 6, contextLabel: '周五课表与空堂' })}>AI 查课表与空堂</button>
+      </div>
       {tab === 'week' && (
         <>
           {!canObserve && (
